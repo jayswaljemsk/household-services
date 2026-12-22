@@ -143,3 +143,9 @@ def search():
         status_filter=status,
         date=day.isoformat() if day else "",
     )
+
+
+@bp.get("/summary")
+@approved_professional_required
+def summary():
+    return render_template("summary.html", heading="Your work in numbers")

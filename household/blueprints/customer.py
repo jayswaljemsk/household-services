@@ -194,3 +194,9 @@ def pay(request_id):
             flash(f"Paid. Your reference is {payment.reference}.", "success")
             return redirect(_request_url(request_id))
     return render_template("customer/pay.html", form=form, req=found)
+
+
+@bp.get("/summary")
+@customer_required
+def summary():
+    return render_template("summary.html", heading="Your bookings in numbers")

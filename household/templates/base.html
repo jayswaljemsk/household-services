@@ -35,13 +35,16 @@
               {{ link('admin.customers', 'Customers') }}
               {{ link('admin.requests', 'Requests') }}
               {{ link('admin.search', 'Search') }}
+              {{ link('admin.summary', 'Summary') }}
             {% elif current_user.is_customer %}
               {{ link('customer.home', 'Home') }}
               {{ link('public.services', 'Search') }}
+              {{ link('customer.summary', 'Summary') }}
             {% else %}
               {{ link('professional.home', 'Home') }}
               {% if current_user.professional.is_approved %}
               {{ link('professional.search', 'Search') }}
+              {{ link('professional.summary', 'Summary') }}
               {% endif %}
             {% endif %}
             {{ link('auth.profile', 'Profile') }}
