@@ -6,6 +6,12 @@ from pathlib import Path
 
 from sqlalchemy.pool import NullPool
 
+TRUE_VALUES = {"1", "true", "yes", "on"}
+
+
+def _flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in TRUE_VALUES
+
 
 def is_production() -> bool:
     return bool(os.environ.get("VERCEL")) or os.environ.get("APP_ENV") == "production"
@@ -63,4 +69,7 @@ def load_config(instance_path: str) -> dict:
         "WTF_CSRF_TIME_LIMIT": None,  # the token lasts as long as the session
         "MAX_CONTENT_LENGTH": 4 * 1024 * 1024,
         "MAX_DOCUMENT_BYTES": 2 * 1024 * 1024,
+        "DEMO_MODE": _flag("DEMO_MODE"),
+        "DEMO_PASSWORD": os.environ.get("DEMO_PASSWORD", "").strip(),
+        "CRON_SECRET": os.environ.get("CRON_SECRET", "").strip(),
     }

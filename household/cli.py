@@ -3,10 +3,12 @@
 import os
 
 import click
-from flask import Flask
+from flask import Flask, current_app
 
+from . import seed
 from .errors import ServiceError
 from .extensions import db
+from .models import User
 from .services import accounts
 
 
@@ -38,6 +40,25 @@ def create_admin():
     _create_admin(email, password)
 
 
+@click.command("seed-demo")
+@click.option("--reset", is_flag=True, help="Delete everything first.")
+def seed_demo(reset):
+    """Fill the database with fictional demo data."""
+    db.create_all()
+    if db.session.query(User).first() and not reset:
+        raise click.ClickException("There is data already. Add --reset to delete and replace it.")
+    if reset and current_app.config["PRODUCTION"] and not current_app.config["DEMO_MODE"]:
+        raise click.ClickException("Refusing to reset a production site that is not a demo.")
+    try:
+        seed.reset_demo()
+    except ServiceError as error:
+        raise click.ClickException(str(error)) from error
+    click.echo("Demo data is ready. Sign in with:")
+    for email in seed.DEMO_LOGINS.values():
+        click.echo(f"  {email}")
+    click.echo("The password is the DEMO_PASSWORD in your .env file.")
+
+
 def register(app: Flask) -> None:
-    for command in (init_db, create_admin):
+    for command in (init_db, create_admin, seed_demo):
         app.cli.add_command(command)

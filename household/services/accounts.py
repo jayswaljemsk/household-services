@@ -26,6 +26,7 @@ from .documents import CheckedFile
 
 MAX_FAILED_LOGINS = 8
 LOGIN_WINDOW = timedelta(minutes=15)
+DEMO_DOMAIN = "@demo.example"
 
 # Compared against when the email is unknown, so both cases take the same time.
 _UNUSED_HASH = generate_password_hash("no account uses this")
@@ -117,7 +118,14 @@ def save_admin(email: str, password: str) -> User:
     return user
 
 
+def is_protected(user: User) -> bool:
+    """Shared demo accounts must keep working for the next visitor."""
+    return current_app.config["DEMO_MODE"] and user.email.endswith(DEMO_DOMAIN)
+
+
 def change_password(user: User, current: str, new: str) -> None:
+    if is_protected(user):
+        raise ServiceError("The shared demo accounts keep their password.")
     if not check_password_hash(user.password_hash, current):
         raise InvalidInput("Your current password is not right.")
     user.password_hash = generate_password_hash(new)
@@ -163,6 +171,8 @@ def block(user: User, reason: str, *, by: User) -> None:
     """Block a user, sign them out, and release any work that depends on them."""
     if user.is_admin:
         raise ServiceError("An admin account cannot be blocked.")
+    if is_protected(user):
+        raise ServiceError("The shared demo accounts cannot be blocked.")
     if user.is_blocked:
         raise ServiceError(f"{user.display_name} is already blocked.")
     user.is_blocked = True

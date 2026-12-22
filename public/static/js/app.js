@@ -62,5 +62,14 @@ card?.addEventListener("input", () => {
   card.value = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
 });
 
+// Fill in a demo account on the sign-in page.
+for (const button of document.querySelectorAll("[data-demo-email]")) {
+  button.addEventListener("click", () => {
+    document.querySelector("input[name=email]").value = button.dataset.demoEmail;
+    document.querySelector("input[name=password]").value = button.dataset.demoPassword;
+    document.querySelector("form[data-login] button[type=submit]").focus();
+  });
+}
+
 // After a rejected form, start at the first field that needs fixing.
 document.querySelector("[aria-invalid=true]")?.focus();
