@@ -2,7 +2,7 @@
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 
 from ..access import admin_required
@@ -26,7 +26,7 @@ from ..web import attempt, flash_form_errors, go_back
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
 PER_PAGE = 12
-SEARCH_KINDS = ("professionals", "customers", "requests", "services")
+LOW_RATING = 3.0  # below this, the admin sees a warning
 
 
 def _find_requests(text: str = "", status: str = ""):
@@ -69,6 +69,10 @@ def _find_customers(text: str = ""):
     return db.session.scalars(query.order_by(Customer.full_name)).all()
 
 
+def _search_text() -> str:
+    return request.args.get("q", "").strip()[:80]
+
+
 @bp.get("/")
 @admin_required
 def home():
@@ -76,7 +80,6 @@ def home():
         "admin/home.html",
         counts=reports.admin_counts(),
         waiting=catalogue.all_professionals(approval=Approval.PENDING),
-        services=db.session.scalars(select(Service).order_by(Service.name)).all(),
         recent=_find_requests().items[:6],
     )
 
@@ -87,10 +90,11 @@ def home():
 @bp.get("/services")
 @admin_required
 def services():
-    found = db.session.scalars(
-        select(Service).order_by(Service.is_active.desc(), Service.name)
-    ).all()
-    return render_template("admin/services.html", services=found)
+    text = _search_text()
+    query = select(Service).order_by(Service.is_active.desc(), Service.name)
+    if text:
+        query = query.where(catalogue.matches(text, Service.name, Service.description))
+    return render_template("admin/services.html", services=db.session.scalars(query).all(), q=text)
 
 
 def _service_form(service: Service | None):
@@ -198,8 +202,10 @@ def professionals():
         approval = ""
     return render_template(
         "admin/professionals.html",
-        rows=catalogue.all_professionals(approval=approval),
+        rows=catalogue.all_professionals(_search_text(), approval),
         approval=approval,
+        q=_search_text(),
+        low_rating=LOW_RATING,
     )
 
 
@@ -250,7 +256,15 @@ def reject_professional(professional_id):
 @bp.get("/customers")
 @admin_required
 def customers():
-    return render_template("admin/customers.html", customers=_find_customers())
+    text = _search_text()
+    bookings = dict(
+        db.session.execute(
+            select(ServiceRequest.customer_id, func.count()).group_by(ServiceRequest.customer_id)
+        ).all()
+    )
+    return render_template(
+        "admin/customers.html", customers=_find_customers(text), bookings=bookings, q=text
+    )
 
 
 @bp.get("/customers/<int:customer_id>")
@@ -299,15 +313,15 @@ def unblock_user(user_id):
     return redirect(_person_url(user))
 
 
-# --- Requests, search and summary -------------------------------------------------------
+# --- Requests and summary ---------------------------------------------------------------
 
 
 @bp.get("/requests")
 @admin_required
 def requests():
-    status = request.args.get("status", "")
+    status, text = request.args.get("status", ""), _search_text()
     return render_template(
-        "admin/requests.html", page=_find_requests(status=status), status_filter=status
+        "admin/requests.html", page=_find_requests(text, status), status_filter=status, q=text
     )
 
 
@@ -318,32 +332,6 @@ def request_detail(request_id):
         "admin/request.html",
         req=lifecycle.get_visible(request_id, current_user),
         show_contact=True,
-    )
-
-
-@bp.get("/search")
-@admin_required
-def search():
-    text = request.args.get("q", "").strip()[:80]
-    kind = request.args.get("kind", "")
-    if kind not in SEARCH_KINDS:
-        kind = "professionals"
-    results = None
-    if text:
-        if kind == "professionals":
-            results = catalogue.all_professionals(text)
-        elif kind == "customers":
-            results = _find_customers(text)
-        elif kind == "requests":
-            results = _find_requests(text)
-        else:
-            results = db.session.scalars(
-                select(Service)
-                .where(catalogue.matches(text, Service.name, Service.description))
-                .order_by(Service.name)
-            ).all()
-    return render_template(
-        "admin/search.html", q=text, kind=kind, kinds=SEARCH_KINDS, results=results
     )
 
 

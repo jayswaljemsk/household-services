@@ -1,9 +1,17 @@
 {% extends "base.html" %}
-{% from "_macros.html" import tabs, pager %}
-{% from "admin/_tables.html" import requests_table with context %}
-{% block title %}Requests{% endblock %}
+{% from "_macros.html" import pager %}
+{% from "admin/_tables.html" import list_search, requests_table with context %}
+{% block title %}Bookings{% endblock %}
 {% block content %}
-<h1>Requests</h1>
-{{ tabs(status_filter, ['requested', 'assigned', 'closed', 'rejected', 'cancelled'], 'admin.requests', 'status') }}
-{% if page.items %}{{ requests_table(page.items) }}{{ pager(page, 'admin.requests', status=status_filter or none) }}{% else %}<p class="empty">No {{ status_filter }} requests.</p>{% endif %}
+<h1>Bookings</h1>
+<div class="list-tools">
+  <nav class="tabs" aria-label="Filter">
+    <a href="{{ url_for('admin.requests', q=q or none) }}"{% if not status_filter %} aria-current="page"{% endif %}>All</a>
+    {% for value, label in status_labels.items() %}
+    <a href="{{ url_for('admin.requests', status=value, q=q or none) }}"{% if value == status_filter %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {{ list_search(q, 'Person, service, city or PIN code', {'status': status_filter}) }}
+</div>
+{% if page.items %}{{ requests_table(page.items) }}{{ pager(page, 'admin.requests', status=status_filter or none, q=q or none) }}{% else %}<p class="empty">Nothing matches.</p>{% endif %}
 {% endblock %}

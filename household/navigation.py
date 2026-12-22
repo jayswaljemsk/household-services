@@ -45,7 +45,7 @@ ADMIN = [
     Link("admin.home", "Dashboard", "house"),
     Link("admin.professionals", "Professionals", "briefcase", ("admin.professional_detail",)),
     Link("admin.customers", "Customers", "people", ("admin.customer_detail",)),
-    Link("admin.requests", "Requests", "calendar3", ("admin.request_detail",)),
+    Link("admin.requests", "Bookings", "calendar3", ("admin.request_detail",)),
     Link(
         "admin.services",
         "Services",

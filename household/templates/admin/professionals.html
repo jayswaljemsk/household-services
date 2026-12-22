@@ -1,9 +1,15 @@
 {% extends "base.html" %}
-{% from "_macros.html" import tabs %}
-{% from "admin/_tables.html" import professionals_table with context %}
+{% from "admin/_tables.html" import list_search, professionals_table with context %}
 {% block title %}Professionals{% endblock %}
 {% block content %}
 <h1>Professionals</h1>
-{{ tabs(approval, ['pending', 'approved', 'rejected'], 'admin.professionals', 'approval') }}
-{% if rows %}{{ professionals_table(rows) }}{% else %}<p class="empty">No {{ approval }} professionals.</p>{% endif %}
+<div class="list-tools">
+  <nav class="tabs" aria-label="Filter">
+    {% for value, label in {'': 'All', 'pending': 'Pending', 'approved': 'Approved', 'rejected': 'Rejected'}.items() %}
+    <a href="{{ url_for('admin.professionals', approval=value or none, q=q or none) }}"{% if value == approval %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {{ list_search(q, 'Name, email, service, city or PIN code', {'approval': approval}) }}
+</div>
+{% if rows %}{{ professionals_table(rows, low_rating) }}{% else %}<p class="empty">Nobody matches.</p>{% endif %}
 {% endblock %}

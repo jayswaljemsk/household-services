@@ -6,7 +6,7 @@
 <h1>{{ service.name if service else 'New service' }}</h1>
 {% if service and not service.is_active %}<p class="muted">Hidden from customers.</p>{% endif %}
 <div class="{{ 'split' if service }} mt-4">
-  <form method="post">
+  <form method="post" class="card-box">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ field(form.name) }}
     {{ field(form.description) }}
@@ -24,7 +24,7 @@
     </div>
   </form>
   {% if service %}
-  <section>
+  <section class="card-box">
     <div class="section-head"><h2>Packages</h2><a class="btn btn-quiet" href="{{ url_for('admin.new_package', service_id=service.id) }}">New package</a></div>
     {% for package in service.packages %}
     <div class="review section-head">
