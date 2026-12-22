@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Summary{% endblock %}
+{% macro chart(key, title, first, second, unit='', direction='') %}
+<figure class="chart" data-chart="{{ key }}" data-unit="{{ unit }}" data-direction="{{ direction }}">
+  <figcaption><h2>{{ title }}</h2></figcaption>
+  <div class="chart-area"><canvas role="img" aria-label="Bar chart: {{ title }}. The same numbers are in the table below."></canvas></div>
+  <details>
+    <summary>Show as a table</summary>
+    <table class="data-table"><thead><tr><th scope="col">{{ first }}</th><th scope="col">{{ second }}</th></tr></thead><tbody></tbody></table>
+  </details>
+</figure>
+{% endmacro %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<div class="charts">
+  {{ chart('requests_by_status', 'Requests by status', 'Status', 'Requests') }}
+  {% if not current_user.is_customer %}
+  {{ chart('ratings', 'Ratings from customers', 'Rating', 'Reviews') }}
+  {% endif %}
+  {% if current_user.is_admin %}
+  {{ chart('requests_by_week', 'New requests by week', 'Week starting', 'Requests', direction='up') }}
+  {% endif %}
+  {% if not current_user.is_professional %}
+  {{ chart('paid_by_service', 'Paid, by service', 'Service', 'Paid', unit='rupees') }}
+  {% endif %}
+</div>
+<noscript><p class="empty">The charts need JavaScript. Everything else on the site works without it.</p></noscript>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+{% endblock %}

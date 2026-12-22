@@ -345,3 +345,9 @@ def search():
     return render_template(
         "admin/search.html", q=text, kind=kind, kinds=SEARCH_KINDS, results=results
     )
+
+
+@bp.get("/summary")
+@admin_required
+def summary():
+    return render_template("summary.html", heading="The platform in numbers")

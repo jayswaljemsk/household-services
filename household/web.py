@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
@@ -76,8 +76,14 @@ def _duration(minutes: int) -> str:
     return " ".join(part for part in parts if part)
 
 
+def _wants_json() -> bool:
+    return request.path.startswith("/api/")
+
+
 def _error_response(code: int, message: str | None = None):
     title, text = ERROR_TEXT.get(code, ERROR_TEXT[400])
+    if _wants_json():
+        return jsonify(error=message or title), code
     return render_template("error.html", title=title, text=message or text, code=code), code
 
 

@@ -205,6 +205,16 @@ def test_profile_can_be_edited(world):
     assert (person.full_name, person.city) == ("Asha Kumar", "Pune")
 
 
+def test_forms_without_a_csrf_token_are_refused(app, world):
+    app.config["WTF_CSRF_ENABLED"] = True
+    request = world.request(world.customer())
+    client = app.test_client()
+    for url in ("/login", "/register/customer", f"/customer/requests/{request.id}/cancel"):
+        assert client.post(url, data={}).status_code == 400
+    assert client.post("/api/v1/requests", json={}).status_code == 400
+    assert world.reload(request).status == "requested"
+
+
 def test_production_refuses_to_start_without_a_secret_key(monkeypatch):
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("SECRET_KEY", "")

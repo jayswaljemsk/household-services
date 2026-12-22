@@ -4,6 +4,7 @@ import pytest
 
 from household.extensions import db
 from household.models import Approval
+from household.services import lifecycle
 
 ADMIN_PAGES = [
     "/admin/",
@@ -13,9 +14,10 @@ ADMIN_PAGES = [
     "/admin/customers",
     "/admin/requests",
     "/admin/search",
+    "/admin/summary",
 ]
-CUSTOMER_PAGES = ["/customer/", "/customer/book/1"]
-PROFESSIONAL_PAGES = ["/professional/", "/professional/search"]
+CUSTOMER_PAGES = ["/customer/", "/customer/book/1", "/customer/summary"]
+PROFESSIONAL_PAGES = ["/professional/", "/professional/search", "/professional/summary"]
 
 
 @pytest.mark.parametrize("url", ADMIN_PAGES + CUSTOMER_PAGES + PROFESSIONAL_PAGES)
@@ -59,6 +61,18 @@ def test_only_the_admin_can_use_admin_actions(world):
     assert professional.approval == Approval.PENDING
 
 
+def test_a_customer_cannot_touch_someone_elses_request(world):
+    owner, stranger = world.customer("asha"), world.customer("bela")
+    request = world.request(owner)
+    client = world.sign_in(stranger)
+    base = f"/customer/requests/{request.id}"
+    for url in (base, f"{base}/edit", f"{base}/pay", f"/api/v1/requests/{request.id}"):
+        assert client.get(url).status_code == 404
+    for action in ("edit", "cancel", "close", "reopen", "review", "pay"):
+        assert client.post(f"{base}/{action}", data={"rating": 1}).status_code == 404
+    assert world.reload(request).status == "requested"
+
+
 def test_a_professional_cannot_touch_someone_elses_job(world):
     ravi, sunil = world.professional("ravi"), world.professional("sunil")
     request = world.assigned(world.customer(), ravi)
@@ -91,6 +105,24 @@ def test_unapproved_professionals_cannot_see_or_take_requests(world):
     assert client.get(f"/professional/requests/{request.id}").status_code == 404
     assert client.post(f"/professional/requests/{request.id}/accept").location == "/professional/"
     assert world.reload(request).status == "requested"
+
+
+def test_contact_details_are_shared_only_while_the_job_is_on(world):
+    customer, professional = world.customer(), world.professional()
+    request = world.request(customer)
+    client = world.sign_in(professional)
+    page, api = f"/professional/requests/{request.id}", f"/api/v1/requests/{request.id}"
+
+    def is_shown():
+        in_page = customer.phone in (text := client.get(page).text) and customer.address in text
+        assert in_page == ("address" in client.get(api).json)
+        return in_page
+
+    assert not is_shown()
+    lifecycle.accept(request, professional)
+    assert is_shown()
+    lifecycle.close(request, professional.user)
+    assert not is_shown()
 
 
 def test_documents_open_only_for_the_admin_and_their_owner(client, world):
