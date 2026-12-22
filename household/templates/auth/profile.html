@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% block title %}Your profile{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<h1>Your profile</h1>
+<p class="muted">Signed in as {{ current_user.email }}</p>
+{% if form %}
+<form method="post" action="{{ url_for('auth.profile') }}" class="mt-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field(form.full_name) }}
+  {{ field(form.phone) }}
+  {{ field(form.address) }}
+  <div class="row">
+    <div class="col-sm-7">{{ field(form.city) }}</div>
+    <div class="col-sm-5">{{ field(form.pin_code) }}</div>
+  </div>
+  {% if current_user.is_professional %}
+  {{ field(form.experience_years) }}
+  {{ field(form.description) }}
+  {% endif %}
+  <button type="submit" class="btn btn-primary">Save profile</button>
+</form>
+{% endif %}
+<section class="form-section">
+  <h2>Change password</h2>
+  <form method="post" action="{{ url_for('auth.change_password') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="text" name="username" value="{{ current_user.email }}" autocomplete="username" hidden>
+    {{ field(password_form.current) }}
+    {{ field(password_form.new) }}
+    {{ field(password_form.repeat) }}
+    <button type="submit" class="btn btn-quiet">Change password</button>
+  </form>
+</section>
+{% endblock %}

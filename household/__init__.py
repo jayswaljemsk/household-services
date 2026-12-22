@@ -4,7 +4,7 @@ from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import engine_options, load_config
-from .extensions import csrf, db
+from .extensions import csrf, db, login_manager
 
 
 def create_app(overrides: dict | None = None) -> Flask:
@@ -21,11 +21,18 @@ def create_app(overrides: dict | None = None) -> Flask:
 
     db.init_app(app)
     csrf.init_app(app)
+    login_manager.init_app(app)
+    login_manager.login_view = "auth.login"
+    login_manager.login_message = "Sign in to continue."
+    login_manager.login_message_category = "info"
 
-    from . import cli, web
-    from .blueprints import public
+    from . import access, cli, web  # noqa: F401
+    from .blueprints import auth, public
 
-    for module in (public,):
+    for module in (
+        public,
+        auth,
+    ):
         app.register_blueprint(module.bp)
     cli.register(app)
     web.register(app)
