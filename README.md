@@ -3,6 +3,9 @@
 A web app for booking help around the home. Customers book a job such as plumbing or cleaning,
 approved professionals accept it, and an admin keeps the whole thing in order.
 
+**Live demo:** https://household-services-two.vercel.app. Pick a demo account on the sign-in page. The data is
+made up and resets every night.
+
 ![The home page: a search box above an A to Z list of services](.github/screenshots/home.png)
 
 ## What it does
