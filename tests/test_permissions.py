@@ -13,7 +13,6 @@ ADMIN_PAGES = [
     "/admin/professionals",
     "/admin/customers",
     "/admin/requests",
-    "/admin/search",
     "/admin/summary",
 ]
 CUSTOMER_PAGES = ["/customer/", "/customer/book/1", "/customer/summary"]

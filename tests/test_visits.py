@@ -8,7 +8,7 @@ from household.clock import today
 from household.errors import InvalidInput, NotFound, ServiceError
 from household.extensions import db
 from household.models import Notification, Status
-from household.services import lifecycle
+from household.services import lifecycle, reports
 
 
 @pytest.fixture
@@ -175,3 +175,21 @@ def test_mark_all_as_read(world):
     assert "Mark all as read" in client.get("/notifications").text
     client.post("/notifications/read")
     assert "Mark all as read" not in client.get("/notifications").text
+
+
+def test_today_page_leads_with_todays_work(world, visit):
+    ravi = visit.professional
+    clash = world.request(world.customer("bela"), days=0)
+    page = world.sign_in(ravi).get("/professional/").text
+    assert f'id="code-{visit.id}"' in page
+    assert "You have another job at that time" in page
+    assert f"/professional/requests/{clash.id}/accept" not in page
+
+
+def test_earnings_count_only_what_is_paid(world):
+    customer, ravi = world.customer(), world.professional()
+    lifecycle.pay(world.closed(customer, ravi), customer, "4242424242424242")
+    world.closed(customer, ravi, slot="evening")
+    assert reports.earnings(ravi) == {"total": 250, "month": 250, "unpaid": 250}
+    weeks = world.sign_in(ravi).get("/api/v1/summary").json["earned_by_week"]["values"]
+    assert (sum(weeks), weeks[-1]) == (250, 250)
