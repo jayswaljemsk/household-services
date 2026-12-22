@@ -1,7 +1,12 @@
 """Who may open a page. Whether a particular record is theirs is checked in the services."""
 
+from functools import wraps
+
+from flask import abort
+from flask_login import current_user, login_required
+
 from .extensions import db, login_manager
-from .models import User
+from .models import Role, User
 
 
 @login_manager.user_loader
@@ -13,3 +18,20 @@ def load_user(session_id: str) -> User | None:
     if not user or user.is_blocked or user.session_version != int(version):
         return None
     return user
+
+
+def role_required(role: Role):
+    def decorate(view):
+        @wraps(view)
+        @login_required
+        def wrapper(*args, **kwargs):
+            if current_user.role != role:
+                abort(403)
+            return view(*args, **kwargs)
+
+        return wrapper
+
+    return decorate
+
+
+admin_required = role_required(Role.ADMIN)

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import action, stars, status %}
+{% block title %}{{ person.full_name }}{% endblock %}
+{% block content %}
+<div class="split">
+  <div>
+    <h1>{{ person.full_name }}</h1>
+    <p>{{ status('blocked' if person.user.is_blocked else person.approval) }} {{ stars(rating[0], rating[1]) }}</p>
+    <p class="lead-text">{{ person.description }}</p>
+    <dl class="facts mt-4">
+      <div><dt>Service</dt><dd>{{ person.service.name }}</dd></div>
+      <div><dt>Experience</dt><dd>{{ person.experience_years }} year{{ '' if person.experience_years == 1 else 's' }}</dd></div>
+      <div><dt>Email</dt><dd>{{ person.user.email }}</dd></div>
+      <div><dt>Phone</dt><dd>{{ person.phone }}</dd></div>
+      <div><dt>Address</dt><dd>{{ person.address }}, {{ person.city }} {{ person.pin_code }}</dd></div>
+      <div><dt>Joined</dt><dd>{{ person.user.created_at|day }}</dd></div>
+    </dl>
+  </div>
+  <aside class="panel">
+    <h2>Document</h2>
+    {% if person.document %}
+    <p><a href="{{ url_for('auth.document', document_id=person.document.id) }}" target="_blank" rel="noopener">{{ person.document.filename }}</a><br><span class="muted">Sent {{ person.document.uploaded_at|day }}. Opens in a new tab.</span></p>
+    {% else %}<p>No document yet.</p>{% endif %}
+    {% if person.approval == 'pending' %}
+    {{ action(url_for('admin.approve_professional', professional_id=person.id), 'Approve', 'btn-primary') }}
+    <form method="post" class="form-section" action="{{ url_for('admin.reject_professional', professional_id=person.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field">
+        <label class="form-label" for="reject-reason">What is wrong with it?</label>
+        <input class="form-control" id="reject-reason" name="reason" required minlength="5" maxlength="300">
+      </div>
+      <button type="submit" class="btn btn-quiet btn-danger-quiet">Reject</button>
+    </form>
+    {% elif person.reviewed_at %}
+    <p>{{ person.approval|capitalize }} on {{ person.reviewed_at|day }}.{% if person.approval_note %} {{ person.approval_note }}{% endif %}</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
