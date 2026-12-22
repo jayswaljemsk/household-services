@@ -3,7 +3,7 @@
 {% block title %}Your work{% endblock %}
 {% macro job_table(jobs) %}
 <div class="table-wrap">
-  <table class="data-table">
+  <table class="data-table stacks">
     <thead><tr><th scope="col">Job</th><th scope="col">When</th><th scope="col">Customer</th><th scope="col">Address</th><th scope="col"><span class="visually-hidden">Close</span></th></tr></thead>
     <tbody>
       {% for req in jobs %}
@@ -32,7 +32,7 @@
   <h2>Requests to answer</h2>
   {% if waiting %}
   <div class="table-wrap">
-    <table class="data-table">
+    <table class="data-table stacks">
       <thead><tr><th scope="col">Job</th><th scope="col">When</th><th scope="col">Customer</th><th scope="col">Area</th><th scope="col">Price</th><th scope="col"><span class="visually-hidden">Answer</span></th></tr></thead>
       <tbody>
         {% for req in waiting %}
@@ -68,7 +68,7 @@
   </div>
   {% if closed %}
   <div class="table-wrap">
-    <table class="data-table">
+    <table class="data-table stacks">
       <thead><tr><th scope="col">Job</th><th scope="col">Closed on</th><th scope="col">Customer</th><th scope="col">Rating</th></tr></thead>
       <tbody>
         {% for req in closed %}
