@@ -55,5 +55,12 @@ for (const input of document.querySelectorAll("input[type=file][data-max-bytes]"
   });
 }
 
+// Show card numbers in groups of four.
+const card = document.querySelector("input[name=card_number]");
+card?.addEventListener("input", () => {
+  const digits = card.value.replace(/\D/g, "").slice(0, 16);
+  card.value = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
+});
+
 // After a rejected form, start at the first field that needs fixing.
 document.querySelector("[aria-invalid=true]")?.focus();
