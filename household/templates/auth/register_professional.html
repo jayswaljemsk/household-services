@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% block title %}Register as a professional{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<h1>Register as a professional</h1>
+<p class="lead-text">The admin checks your document first. You can sign in to see how it is going.</p>
+<form method="post" enctype="multipart/form-data" class="mt-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field(form.email) }}
+  <div class="row">
+    <div class="col-sm-6">{{ field(form.password) }}</div>
+    <div class="col-sm-6">{{ field(form.repeat) }}</div>
+  </div>
+  <div class="form-section">
+    <h2>Your work</h2>
+    <div class="row">
+      <div class="col-sm-7">{{ field(form.service_id) }}</div>
+      <div class="col-sm-5">{{ field(form.experience_years) }}</div>
+    </div>
+    {{ field(form.description) }}
+    {{ field(form.document) }}
+  </div>
+  <div class="form-section">
+    <h2>About you</h2>
+    {{ field(form.full_name) }}
+    {{ field(form.phone) }}
+    {{ field(form.address) }}
+    <div class="row">
+      <div class="col-sm-7">{{ field(form.city) }}</div>
+      <div class="col-sm-5">{{ field(form.pin_code) }}</div>
+    </div>
+  </div>
+  <button type="submit" class="btn btn-primary">Send for approval</button>
+</form>
+<p class="mt-4">Have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+{% endblock %}
