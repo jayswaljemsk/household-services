@@ -13,6 +13,7 @@ from .models import (
     Approval,
     Customer,
     Document,
+    Notification,
     Package,
     Payment,
     Professional,
@@ -750,7 +751,31 @@ def reset_demo() -> None:
     db.session.flush()
 
     _add_requests(seeder, services, professionals, customers)
+    db.session.flush()
+    _add_notifications({p.full_name: p for p in [*professionals, *customers]})
     db.session.commit()
+
+
+def _add_notifications(people) -> None:
+    """A few messages, so the bell has something to show."""
+    news = [
+        ("Priya Raman", "Lakshmi Anand cannot take", Status.REJECTED),
+        ("Priya Raman", "Ravi Menon will come for", Status.ASSIGNED),
+        ("Ravi Menon", "Thomas Varghese asked for you:", Status.REQUESTED),
+        ("Ravi Menon", "Priya Raman is expecting you today for", Status.ASSIGNED),
+    ]
+    for name, words, status in news:
+        person = people[name]
+        about = next(
+            r
+            for r in person.requests
+            if r.status == status and (status != Status.ASSIGNED or r.scheduled_date == today())
+        )
+        db.session.add(
+            Notification(
+                user_id=person.user_id, request_id=about.id, message=f"{words} {about.title}"
+            )
+        )
 
 
 def _add_requests(seeder, services, professionals, customers) -> None:
@@ -769,6 +794,19 @@ def _add_requests(seeder, services, professionals, customers) -> None:
             professional=professional,
             requested=requested,
             visit=requested + pick.randint(1, 3),
+        )
+
+    # A fuller diary for the demo professional.
+    regulars = [c for c in customers if c.city == "Chennai"]
+    for number in range(11):
+        requested = -54 + number * 5
+        seeder.request(
+            regulars[number % len(regulars)],
+            services["Plumbing"],
+            Status.CLOSED,
+            professional=person["Ravi Menon"],
+            requested=requested,
+            visit=requested + 2,
         )
 
     def add(customer, service, status, professional=None, **when):
