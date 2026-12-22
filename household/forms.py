@@ -249,6 +249,11 @@ class PasswordForm(BaseForm):
     submit = SubmitField("Change password")
 
 
+class DocumentForm(BaseForm):
+    document = _document()
+    submit = SubmitField("Send for approval")
+
+
 # --- Bookings ---------------------------------------------------------------------------
 
 

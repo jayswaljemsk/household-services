@@ -130,6 +130,21 @@ def update_profile(user: User, **details) -> None:
     db.session.commit()
 
 
+def replace_document(professional: Professional, document: CheckedFile) -> None:
+    """A new document always goes back to the admin for a fresh check."""
+    if professional.is_approved:
+        raise ServiceError("Your documents are already approved.")
+    if professional.document:
+        for column, value in document.as_columns().items():
+            setattr(professional.document, column, value)
+        professional.document.uploaded_at = utcnow()
+    else:
+        professional.document = Document(**document.as_columns())
+    professional.approval = Approval.PENDING
+    professional.approval_note = None
+    db.session.commit()
+
+
 def review_professional(professional: Professional, *, approve: bool, note: str = "") -> None:
     if professional.approval != Approval.PENDING:
         raise ServiceError(f"{professional.full_name} has already been reviewed.")
