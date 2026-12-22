@@ -3,7 +3,7 @@
   "git": { "deploymentEnabled": { "**": false, "main": true } },
   "regions": ["sin1"],
   "functions": {
-    "wsgi.py": { "excludeFiles": "{tests/**,docs/**,.github/**}" }
+    "wsgi.py": { "excludeFiles": "{tests/**,.github/**}" }
   },
   "headers": [
     {

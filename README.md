@@ -3,7 +3,7 @@
 A web app for booking help around the home. Customers book a job such as plumbing or cleaning,
 approved professionals accept it, and an admin keeps the whole thing in order.
 
-![The home page: a search box above an A to Z list of services](docs/screenshots/home.png)
+![The home page: a search box above an A to Z list of services](.github/screenshots/home.png)
 
 ## What it does
 
@@ -23,11 +23,11 @@ Each role also has a summary page with charts.
 
 | A booking, as the customer sees it | A professional's day |
 | --- | --- |
-| ![A job sheet with its status, address and history](docs/screenshots/request.png) | ![Today's jobs and requests waiting for an answer](docs/screenshots/professional.png) |
+| ![A job sheet with its status, address and history](.github/screenshots/request.png) | ![Today's jobs and requests waiting for an answer](.github/screenshots/professional.png) |
 
 | Admin summary | On a phone |
 | --- | --- |
-| ![Bar charts of requests, ratings and payments](docs/screenshots/summary.png) | ![Three pages at phone width](docs/screenshots/phone.png) |
+| ![Bar charts of requests, ratings and payments](.github/screenshots/summary.png) | ![Three pages at phone width](.github/screenshots/phone.png) |
 
 ## Run it on your computer
 
