@@ -41,7 +41,7 @@ class SeparateRequests(FlaskClient):
 def password_hash():
     from werkzeug.security import generate_password_hash
 
-    return generate_password_hash(PASSWORD)
+    return generate_password_hash(PASSWORD, "pbkdf2:sha256:1")  # quick, only for tests
 
 
 @pytest.fixture
