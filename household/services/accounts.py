@@ -21,6 +21,7 @@ from ..models import (
     Service,
     User,
 )
+from . import lifecycle
 from .documents import CheckedFile
 
 MAX_FAILED_LOGINS = 8
@@ -155,4 +156,28 @@ def review_professional(professional: Professional, *, approve: bool, note: str 
     professional.approval = Approval.APPROVED if approve else Approval.REJECTED
     professional.approval_note = note or None
     professional.reviewed_at = utcnow()
+    db.session.commit()
+
+
+def block(user: User, reason: str, *, by: User) -> None:
+    """Block a user, sign them out, and release any work that depends on them."""
+    if user.is_admin:
+        raise ServiceError("An admin account cannot be blocked.")
+    if user.is_blocked:
+        raise ServiceError(f"{user.display_name} is already blocked.")
+    user.is_blocked = True
+    user.blocked_reason = reason
+    user.session_version += 1
+    if user.professional:
+        lifecycle.release_professional(user.professional, by=by)
+    else:
+        lifecycle.cancel_all_for_customer(user.customer, by=by)
+    db.session.commit()
+
+
+def unblock(user: User) -> None:
+    if not user.is_blocked:
+        raise ServiceError(f"{user.display_name} is not blocked.")
+    user.is_blocked = False
+    user.blocked_reason = None
     db.session.commit()

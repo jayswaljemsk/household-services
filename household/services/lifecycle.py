@@ -330,3 +330,30 @@ def close(request: ServiceRequest, user: User) -> None:
     )
     _log(request, user, f"{user.display_name} closed the job")
     db.session.commit()
+
+
+# --- When the admin blocks someone ------------------------------------------------------
+# These two do not commit: they are part of the same change as the block itself.
+
+
+def release_professional(professional: Professional, *, by: User) -> None:
+    """Put a blocked professional's unfinished jobs back in the open list."""
+    for request in db.session.scalars(
+        select(ServiceRequest).where(
+            ServiceRequest.professional_id == professional.id,
+            ServiceRequest.status.in_(OPEN_STATUSES),
+        )
+    ):
+        request.status = Status.REQUESTED
+        request.professional_id = None
+        _log(request, by, f"{professional.full_name} is no longer available, so this is open again")
+
+
+def cancel_all_for_customer(customer: Customer, *, by: User) -> None:
+    for request in db.session.scalars(
+        select(ServiceRequest).where(
+            ServiceRequest.customer_id == customer.id, ServiceRequest.status.in_(OPEN_STATUSES)
+        )
+    ):
+        request.status = Status.CANCELLED
+        _log(request, by, "Cancelled because the customer's account was blocked")
