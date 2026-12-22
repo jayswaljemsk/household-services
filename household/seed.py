@@ -648,6 +648,8 @@ class _Seeder:
             asked = professional.full_name
         self.event(row, customer.user, f"{customer.full_name} sent the request to {asked}", at)
 
+        if status == Status.ASSIGNED:
+            row.start_code = f"{self.random.randint(0, 9999):04d}"
         if status in (Status.ASSIGNED, Status.CLOSED):
             accepted = min(at + timedelta(hours=2), utcnow() - timedelta(minutes=10))
             self.event(
@@ -671,6 +673,7 @@ class _Seeder:
         if status == Status.CLOSED:
             done = datetime.combine(row.scheduled_date, time(11, 15))
             row.date_of_completion = done
+            row.started_at = done - timedelta(minutes=package.duration_minutes if package else 45)
             self.event(row, professional.user, f"{professional.full_name} closed the job", done)
             if paid:
                 self.finish(row, customer, professional, done)
