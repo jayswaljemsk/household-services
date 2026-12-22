@@ -67,12 +67,18 @@ def test_demo_accounts_stay_usable(demo):
     assert sign_in(demo, "Customer").get("/customer/").status_code == 200
 
 
-def test_the_sign_in_page_shows_demo_accounts_only_on_a_demo(demo, client):
-    assert seed.DEMO_LOGINS["Admin"] in client.get("/login").text
+def test_one_click_into_a_demo_account_only_on_a_demo(demo, client):
+    assert "View as" in client.get("/").text
+    for role in ("customer", "professional", "admin"):
+        assert client.post(f"/demo/{role}").location == f"/{role}/"
+        assert client.get(f"/{role}/").status_code == 200
+    assert client.post("/demo/owner").status_code == 404
+
     demo.config["DEMO_MODE"] = False
-    page = client.get("/login").text
-    assert seed.DEMO_LOGINS["Admin"] not in page
-    assert PASSWORD not in page
+    client.post("/logout")
+    assert "View as" not in client.get("/").text
+    assert client.post("/demo/admin").status_code == 404
+    assert client.get("/admin/").status_code == 302
 
 
 def test_the_nightly_reset_needs_the_secret(demo, client):

@@ -1,16 +1,18 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}Create an account{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 {% block content %}
 <h1>Create an account</h1>
-<section class="form-section">
+<section class="card-box mt-4">
   <h2>I need something done</h2>
-  <p>Book a service, follow the job and leave a review. You can start right away.</p>
-  <a class="btn btn-primary" href="{{ url_for('auth.register_customer') }}">Register as a customer</a>
+  <p>Book a service, follow the visit and pay when it is finished. You can start right away.</p>
+  <a class="btn btn-primary" href="{{ url_for('auth.register_customer', next=request.args.get('next')) }}">Register as a customer</a>
 </section>
-<section class="form-section">
+<section class="card-box mt-3">
   <h2>I do the work</h2>
-  <p>Choose the one service you are best at and upload your ID or certificate. The admin checks it before you can take jobs.</p>
+  <p>Choose the service you are best at, your working days, and upload your ID or certificate. The admin checks it before you can take jobs.</p>
   <a class="btn btn-quiet" href="{{ url_for('auth.register_professional') }}">Register as a professional</a>
 </section>
+<p class="mt-4">Have an account? <a href="{{ url_for('auth.login', next=request.args.get('next')) }}">Sign in</a></p>
 {% endblock %}

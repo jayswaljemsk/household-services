@@ -62,12 +62,21 @@ card?.addEventListener("input", () => {
   card.value = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
 });
 
-// Fill in a demo account on the sign-in page.
-for (const button of document.querySelectorAll("[data-demo-email]")) {
+// Let people check the password they typed.
+for (const input of document.querySelectorAll("input[type=password]")) {
+  const box = document.createElement("div");
+  const button = document.createElement("button");
+  box.className = "with-button";
+  button.type = "button";
+  button.textContent = "Show";
+  button.setAttribute("aria-label", "Show password");
+  input.replaceWith(box);
+  box.append(input, button);
   button.addEventListener("click", () => {
-    document.querySelector("input[name=email]").value = button.dataset.demoEmail;
-    document.querySelector("input[name=password]").value = button.dataset.demoPassword;
-    document.querySelector("form[data-login] button[type=submit]").focus();
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.textContent = show ? "Hide" : "Show";
+    button.setAttribute("aria-label", show ? "Hide password" : "Show password");
   });
 }
 
