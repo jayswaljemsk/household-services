@@ -6,6 +6,7 @@ build = "python -m flask --app wsgi prepare-deploy"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
 
 [tool.ruff]
