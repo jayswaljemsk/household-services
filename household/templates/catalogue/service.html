@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, stars %}
+{% block title %}{{ service.name }}{% endblock %}
+{% block description %}{{ service.description }}{% endblock %}
+{% block content %}
+<h1>{{ service.name }}</h1>
+<p class="lead-text">{{ service.description }}</p>
+
+<section class="section">
+  <h2>Prices</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">Job</th><th scope="col">What you get</th><th scope="col">Time</th><th scope="col">Price</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="row-title"><strong>Standard visit</strong></td>
+          <td data-label="What you get">Someone comes to look, and fixes small things on the spot.</td>
+          <td data-label="Time" class="number">{{ service.duration_minutes|duration }}</td>
+          <td data-label="Price" class="number">{{ service.base_price|rupees }}</td>
+        </tr>
+        {% for package in service.active_packages %}
+        <tr>
+          <td class="row-title"><strong>{{ package.name }}</strong></td>
+          <td data-label="What you get">{{ package.description }}</td>
+          <td data-label="Time" class="number">{{ package.duration_minutes|duration }}</td>
+          <td data-label="Price" class="number">{{ package.price|rupees }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section">
+  <h2>Professionals{% if pin %}, nearest to {{ pin }} first{% endif %}</h2>
+  {% if professionals %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Rating</th><th scope="col">Experience</th><th scope="col">Based in</th></tr></thead>
+      <tbody>
+        {% for row in professionals %}
+        {% set person = row.professional %}
+        <tr>
+          <td class="row-title"><a href="{{ url_for('public.professional', professional_id=person.id) }}">{{ person.full_name }}</a></td>
+          <td data-label="Rating"><span>{{ stars(row.rating, row.review_count) }}</span></td>
+          <td data-label="Experience">{{ person.experience_years }} year{{ '' if person.experience_years == 1 else 's' }}</td>
+          <td data-label="Based in">{{ person.city }}, {{ person.pin_code }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No approved professional offers this yet. You can still send a request, and the first one to join will see it.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,98 @@
+"""Things every page shares: template helpers, security headers and error pages."""
+
+from flask import Flask, render_template, request, url_for
+from flask_wtf.csrf import CSRFError
+from werkzeug.exceptions import HTTPException
+
+from .clock import to_ist, today
+from .errors import NotFound, ServiceError
+from .extensions import db
+
+CONTENT_SECURITY_POLICY = "; ".join(
+    [
+        "default-src 'self'",
+        "img-src 'self' data:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+ERROR_TEXT = {
+    400: ("That did not work", "The form was out of date or incomplete. Go back and try again."),
+    403: ("This page is not for your account", "Sign in with a different account to open it."),
+    404: ("Page not found", "The link may be old, or the record is not yours to see."),
+    413: ("That file is too big", "Choose a file smaller than 2 MB."),
+    500: ("Something broke on our side", "Nothing was changed. Try again in a minute."),
+}
+
+
+def home_url() -> str:
+    return url_for("public.home")
+
+
+def _duration(minutes: int) -> str:
+    hours, rest = divmod(minutes, 60)
+    parts = [f"{hours} hr" if hours else "", f"{rest} min" if rest else ""]
+    return " ".join(part for part in parts if part)
+
+
+def _error_response(code: int, message: str | None = None):
+    title, text = ERROR_TEXT.get(code, ERROR_TEXT[400])
+    return render_template("error.html", title=title, text=message or text, code=code), code
+
+
+def register(app: Flask) -> None:
+    app.jinja_env.filters.update(
+        rupees=lambda amount: f"₹{amount:,}",
+        day=lambda value: f"{value.day} {value:%b %Y}",
+        weekday=lambda value: f"{value:%a} {value.day} {value:%b}",
+        moment=lambda value: f"{to_ist(value).day} {to_ist(value):%b %Y, %I:%M %p}",
+        duration=_duration,
+    )
+    app.jinja_env.globals.update(home_url=home_url)
+
+    @app.context_processor
+    def shared_values():
+        return {
+            "today": today(),
+        }
+
+    @app.after_request
+    def add_headers(response):
+        headers = response.headers
+        headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+        headers["X-Content-Type-Options"] = "nosniff"
+        headers["X-Frame-Options"] = "DENY"
+        headers["Referrer-Policy"] = "same-origin"
+        if app.config["PRODUCTION"]:
+            headers["Strict-Transport-Security"] = "max-age=31536000"
+        if request.endpoint != "static":
+            # Stops the back button from showing private pages after signing out.
+            headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.errorhandler(ServiceError)
+    def service_error(error):
+        db.session.rollback()
+        if isinstance(error, NotFound):
+            return _error_response(404)
+        return _error_response(error.status_code, str(error))
+
+    @app.errorhandler(CSRFError)
+    def csrf_error(_error):
+        return _error_response(400)
+
+    @app.errorhandler(HTTPException)
+    def http_error(error):
+        if error.code and error.code < 400:
+            return error
+        if error.code in ERROR_TEXT:
+            return _error_response(error.code)
+        return _error_response(error.code or 500, error.description)
+
+    @app.errorhandler(500)
+    def server_error(_error):
+        db.session.rollback()
+        return _error_response(500)
