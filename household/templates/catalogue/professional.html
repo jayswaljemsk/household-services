@@ -28,6 +28,9 @@
       <div><dt>Based in</dt><dd>{{ person.city }}, {{ person.pin_code }}</dd></div>
       <div><dt>On the site since</dt><dd>{{ person.user.created_at|day }}</dd></div>
     </dl>
+    {% if person.service.is_active and (not current_user.is_authenticated or current_user.is_customer) %}
+    <a class="btn btn-primary" href="{{ url_for('customer.book', service_id=person.service_id, professional=person.id) }}">Ask for {{ person.full_name.split(' ')[0] }}</a>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}

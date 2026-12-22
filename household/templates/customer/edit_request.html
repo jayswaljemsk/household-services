@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "customer/_details_fields.html" import when_and_where %}
+{% block title %}Change request {{ req.id }}{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<h1>Change your request</h1>
+<p class="lead-text">{{ req.title }}, {{ req.price|rupees }}. You can change this until someone accepts it.</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ when_and_where(form) }}
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Save changes</button>
+    <a class="btn btn-quiet" href="{{ url_for('customer.request_detail', request_id=req.id) }}">Go back</a>
+  </div>
+</form>
+{% endblock %}

@@ -35,3 +35,4 @@ def role_required(role: Role):
 
 
 admin_required = role_required(Role.ADMIN)
+customer_required = role_required(Role.CUSTOMER)

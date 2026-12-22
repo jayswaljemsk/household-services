@@ -2,6 +2,11 @@
 {% from "_macros.html" import icon, stars %}
 {% block title %}{{ service.name }}{% endblock %}
 {% block description %}{{ service.description }}{% endblock %}
+{% macro book(package=none, person=none, label='Book', style='btn-quiet', about='') %}
+{% if not current_user.is_authenticated or current_user.is_customer %}
+<a class="btn {{ style }}" href="{{ url_for('customer.book', service_id=service.id, package=package, professional=person) }}">{{ label }}{% if about %}<span class="visually-hidden"> {{ about }}</span>{% endif %}</a>
+{% endif %}
+{% endmacro %}
 {% block content %}
 <h1>{{ service.name }}</h1>
 <p class="lead-text">{{ service.description }}</p>
@@ -10,13 +15,14 @@
   <h2>Prices</h2>
   <div class="table-wrap">
     <table class="data-table">
-      <thead><tr><th scope="col">Job</th><th scope="col">What you get</th><th scope="col">Time</th><th scope="col">Price</th></tr></thead>
+      <thead><tr><th scope="col">Job</th><th scope="col">What you get</th><th scope="col">Time</th><th scope="col">Price</th><th scope="col"><span class="visually-hidden">Book</span></th></tr></thead>
       <tbody>
         <tr>
           <td class="row-title"><strong>Standard visit</strong></td>
           <td data-label="What you get">Someone comes to look, and fixes small things on the spot.</td>
           <td data-label="Time" class="number">{{ service.duration_minutes|duration }}</td>
           <td data-label="Price" class="number">{{ service.base_price|rupees }}</td>
+          <td class="row-actions">{{ book(style='btn-primary', about='a standard visit') }}</td>
         </tr>
         {% for package in service.active_packages %}
         <tr>
@@ -24,6 +30,7 @@
           <td data-label="What you get">{{ package.description }}</td>
           <td data-label="Time" class="number">{{ package.duration_minutes|duration }}</td>
           <td data-label="Price" class="number">{{ package.price|rupees }}</td>
+          <td class="row-actions">{{ book(package=package.id, about=package.name) }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -36,7 +43,7 @@
   {% if professionals %}
   <div class="table-wrap">
     <table class="data-table">
-      <thead><tr><th scope="col">Name</th><th scope="col">Rating</th><th scope="col">Experience</th><th scope="col">Based in</th></tr></thead>
+      <thead><tr><th scope="col">Name</th><th scope="col">Rating</th><th scope="col">Experience</th><th scope="col">Based in</th><th scope="col"><span class="visually-hidden">Book</span></th></tr></thead>
       <tbody>
         {% for row in professionals %}
         {% set person = row.professional %}
@@ -45,6 +52,7 @@
           <td data-label="Rating"><span>{{ stars(row.rating, row.review_count) }}</span></td>
           <td data-label="Experience">{{ person.experience_years }} year{{ '' if person.experience_years == 1 else 's' }}</td>
           <td data-label="Based in">{{ person.city }}, {{ person.pin_code }}</td>
+          <td class="row-actions">{{ book(person=person.id, label='Ask for ' ~ person.full_name.split(' ')[0]) }}</td>
         </tr>
         {% endfor %}
       </tbody>

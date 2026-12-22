@@ -2,6 +2,7 @@
 and everything is checked again here on the server."""
 
 import re
+from datetime import timedelta
 
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileRequired
@@ -9,6 +10,7 @@ from wtforms import (
     EmailField,
     IntegerField,
     PasswordField,
+    RadioField,
     SelectChoice,
     SelectField,
     StringField,
@@ -16,6 +18,7 @@ from wtforms import (
     TelField,
     TextAreaField,
 )
+from wtforms.fields import DateField
 from wtforms.validators import (
     DataRequired,
     Email,
@@ -23,10 +26,15 @@ from wtforms.validators import (
     InputRequired,
     Length,
     NumberRange,
+    Optional,
     Regexp,
     ValidationError,
 )
 
+from .clock import today
+from .models import SLOT_LABELS
+
+BOOKING_WINDOW_DAYS = 60
 ICONS = {
     "tools": "Tools",
     "droplet": "Water drop",
@@ -239,6 +247,116 @@ class PasswordForm(BaseForm):
     new = _new_password("New password")
     repeat = _repeat_password("new")
     submit = SubmitField("Change password")
+
+
+# --- Bookings ---------------------------------------------------------------------------
+
+
+def bookable_date(form, field):
+    if field.data < today():
+        raise ValidationError("Choose today or a later date.")
+    if field.data > today() + timedelta(days=BOOKING_WINDOW_DAYS):
+        raise ValidationError(f"You can book up to {BOOKING_WINDOW_DAYS} days ahead.")
+
+
+class RequestDetailsForm(BaseForm):
+    scheduled_date = DateField("Date", validators=[DataRequired(), bookable_date])
+    slot = RadioField(
+        "Time",
+        choices=[SelectChoice(slot.value, label) for slot, label in SLOT_LABELS.items()],
+        default="morning",
+        validators=[DataRequired()],
+    )
+    address = _address()
+    city = _city()
+    pin_code = _pin_code()
+    notes = TextAreaField(
+        "What needs doing?",
+        description="Optional. For example: the kitchen tap drips.",
+        validators=[Optional(), Length(max=500)],
+        render_kw={"rows": 3},
+        default="",
+    )
+    submit = SubmitField("Save changes")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.scheduled_date.render_kw = {
+            "min": today().isoformat(),
+            "max": (today() + timedelta(days=BOOKING_WINDOW_DAYS)).isoformat(),
+        }
+
+
+class BookingForm(RequestDetailsForm):
+    package_id = RadioField("What do you need?", coerce=int, default=0)
+    professional_id = SelectField("Who should come?", coerce=int, default=0)
+    submit = SubmitField("Send request")
+
+
+class ReviewForm(BaseForm):
+    rating = RadioField(
+        "Rating",
+        coerce=int,
+        choices=[SelectChoice(n, f"{n} star" if n == 1 else f"{n} stars") for n in range(1, 6)],
+        validators=[InputRequired("Choose a rating.")],
+    )
+    remarks = TextAreaField(
+        "Remarks",
+        description="Optional. Shown on the professional's profile.",
+        validators=[Optional(), Length(max=500)],
+        render_kw={"rows": 3},
+        default="",
+    )
+    submit = SubmitField("Save review")
+
+
+class PaymentForm(BaseForm):
+    card_name = StringField(
+        "Name on card",
+        validators=[DataRequired(), Length(2, 80)],
+        render_kw={"autocomplete": "off"},
+    )
+    card_number = StringField(
+        "Test card number",
+        validators=[
+            DataRequired(),
+            Regexp(r"^\d{4} ?\d{4} ?\d{4} ?\d{4}$", message="Enter the 16 digits of a test card."),
+        ],
+        render_kw={
+            "autocomplete": "off",
+            "inputmode": "numeric",
+            "pattern": r"[0-9]{4} ?[0-9]{4} ?[0-9]{4} ?[0-9]{4}",
+            "maxlength": 19,
+            "title": "16 digits",
+        },
+    )
+    expiry = StringField(
+        "Expiry (MM/YY)",
+        validators=[DataRequired(), Regexp(r"^(0[1-9]|1[0-2])/\d{2}$", message="Use MM/YY.")],
+        render_kw={
+            "autocomplete": "off",
+            "pattern": "(0[1-9]|1[0-2])/[0-9]{2}",
+            "maxlength": 5,
+            "title": "MM/YY",
+        },
+    )
+    cvv = StringField(
+        "CVV",
+        validators=[DataRequired(), Regexp(r"^\d{3}$", message="Enter 3 digits.")],
+        render_kw={
+            "autocomplete": "off",
+            "inputmode": "numeric",
+            "pattern": "[0-9]{3}",
+            "maxlength": 3,
+            "title": "3 digits",
+        },
+    )
+    submit = SubmitField("Pay")
+
+    def validate_expiry(self, field):
+        month, year = int(field.data[:2]), 2000 + int(field.data[3:])
+        if (year, month) < (today().year, today().month):
+            raise ValidationError("This card has expired.")
 
 
 # --- Admin ------------------------------------------------------------------------------

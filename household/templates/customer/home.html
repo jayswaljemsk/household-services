@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, status, tabs, pager, visit %}
+{% block title %}Your bookings{% endblock %}
+{% block content %}
+<h1>Hello, {{ current_user.display_name.split(' ')[0] }}</h1>
+<section class="section mt-4">
+  <h2>What are you looking for?</h2>
+  <div class="actions">
+    {% for service in services %}
+    <a class="btn btn-quiet" href="{{ url_for('public.service', service_id=service.id, pin=current_user.customer.pin_code) }}">{{ icon(service.icon) }}{{ service.name }}</a>
+    {% endfor %}
+  </div>
+</section>
+<section class="section">
+  <h2>Your bookings</h2>
+  {{ tabs(status_filter, ['requested', 'assigned', 'closed', 'rejected', 'cancelled'], 'customer.home', 'status') }}
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">Job</th><th scope="col">When</th><th scope="col">Professional</th><th scope="col">Price</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Next step</span></th></tr></thead>
+      <tbody>
+        {% for req in page.items %}
+        <tr>
+          <td class="row-title"><a href="{{ url_for('customer.request_detail', request_id=req.id) }}">{{ req.title }}</a></td>
+          <td data-label="When">{{ visit(req) }}</td>
+          <td data-label="Professional">{{ req.professional.full_name if req.professional else 'Nobody yet' }}</td>
+          <td data-label="Price" class="number">{{ req.price|rupees }}</td>
+          <td data-label="Status"><span>{{ status(req.status) }}</span></td>
+          <td class="row-actions">
+            {% set label = 'Close job' if req.status == 'assigned' else 'Choose what next' if req.status == 'rejected' else 'Review and pay' if req.status == 'closed' and not req.payment and not req.review else 'Pay' if req.status == 'closed' and not req.payment else 'Review' if req.status == 'closed' and not req.review else '' %}
+            {% if label %}<a class="btn btn-quiet" href="{{ url_for('customer.request_detail', request_id=req.id) }}">{{ label }}<span class="visually-hidden">: {{ req.title }}</span></a>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager(page, 'customer.home', status=status_filter or none) }}
+  {% else %}
+  <p class="empty">{% if status_filter %}You have no {{ status_filter }} bookings.{% else %}You have not booked anything yet. Pick a service above to start.{% endif %}</p>
+  {% endif %}
+</section>
+{% endblock %}
