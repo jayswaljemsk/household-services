@@ -257,7 +257,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-138 tests cover sign-in, access between roles and between users, the request lifecycle, validation,
+139 tests cover sign-in, access between roles and between users, the request lifecycle, validation,
 the API and the demo data. One of them follows every link as each role. GitHub runs them on both
 SQLite and Postgres for every pull request.
 

@@ -27,14 +27,14 @@ def home():
     by_letter = {letter: [] for letter in ascii_uppercase}
     for service in services:
         by_letter.setdefault(service.name[0].upper(), []).append(service)
-    return render_template("public/home.html", by_letter=by_letter, services=services)
+    return render_template("catalogue/home.html", by_letter=by_letter, services=services)
 
 
 @bp.get("/services")
 def services():
     text, pin_code, problem = read_search()
     return render_template(
-        "public/services.html",
+        "catalogue/services.html",
         services=catalogue.search_services(text, pin_code),
         q=text,
         pin=pin_code,
@@ -46,7 +46,7 @@ def services():
 def service(service_id):
     _, pin_code, _ = read_search()
     return render_template(
-        "public/service.html",
+        "catalogue/service.html",
         service=catalogue.get_service(service_id),
         professionals=catalogue.professionals_for(service_id, pin_code),
         pin=pin_code,
@@ -62,4 +62,4 @@ def professional(professional_id):
         .order_by(Review.created_at.desc())
         .limit(20)
     ).all()
-    return render_template("public/professional.html", rated=found, reviews=reviews)
+    return render_template("catalogue/professional.html", rated=found, reviews=reviews)

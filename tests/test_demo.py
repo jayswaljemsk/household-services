@@ -1,5 +1,7 @@
 """The demo data, the setup commands and the protections for a public demo."""
 
+from pathlib import Path
+
 import pytest
 from conftest import PASSWORD
 
@@ -109,6 +111,11 @@ def test_seeding_never_overwrites_data_by_accident(app):
     count = db.session.query(User).count()
     assert runner.invoke(args=["seed-demo"]).exit_code == 1
     assert db.session.query(User).count() == count
+
+
+def test_no_folder_is_dropped_by_the_host(app):
+    """Vercel leaves every folder called `public` out of the app, wherever it is."""
+    assert [p for p in Path(app.root_path).rglob("public") if p.is_dir()] == []
 
 
 def test_deploy_command_can_run_twice(demo):
