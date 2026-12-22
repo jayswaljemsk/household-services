@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field %}
+{% block title %}Register as a customer{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<h1>Register as a customer</h1>
+<form method="post" class="mt-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field(form.email) }}
+  <div class="row">
+    <div class="col-sm-6">{{ field(form.password) }}</div>
+    <div class="col-sm-6">{{ field(form.repeat) }}</div>
+  </div>
+  <div class="form-section">
+    <h2>Where should people come?</h2>
+    {{ field(form.full_name) }}
+    {{ field(form.phone) }}
+    {{ field(form.address) }}
+    <div class="row">
+      <div class="col-sm-7">{{ field(form.city) }}</div>
+      <div class="col-sm-5">{{ field(form.pin_code) }}</div>
+    </div>
+  </div>
+  <button type="submit" class="btn btn-primary">Create account</button>
+</form>
+<p class="mt-4">Have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+{% endblock %}

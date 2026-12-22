@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stars %}
+{% set person = rated.professional %}
+{% block title %}{{ person.full_name }}{% endblock %}
+{% block description %}{{ person.description }}{% endblock %}
+{% block content %}
+<div class="split">
+  <div>
+    <h1>{{ person.full_name }}</h1>
+    <p>{{ stars(rated.rating, rated.review_count) }}</p>
+    <p class="lead-text">{{ person.description }}</p>
+    <section class="section">
+      <h2>Reviews</h2>
+      {% for review in reviews %}
+      <article class="review">
+        {{ stars(review.rating) }} <span class="muted">{{ review.created_at|day }}</span>
+        {% if review.remarks %}<p>{{ review.remarks }}</p>{% endif %}
+      </article>
+      {% else %}
+      <p class="empty">Nobody has reviewed {{ person.full_name }} yet.</p>
+      {% endfor %}
+    </section>
+  </div>
+  <aside class="panel">
+    <dl class="facts mb-4">
+      <div><dt>Service</dt><dd><a href="{{ url_for('public.service', service_id=person.service_id) }}">{{ person.service.name }}</a></dd></div>
+      <div><dt>Experience</dt><dd>{{ person.experience_years }} year{{ '' if person.experience_years == 1 else 's' }}</dd></div>
+      <div><dt>Based in</dt><dd>{{ person.city }}, {{ person.pin_code }}</dd></div>
+      <div><dt>On the site since</dt><dd>{{ person.user.created_at|day }}</dd></div>
+    </dl>
+    {% if person.service.is_active and (not current_user.is_authenticated or current_user.is_customer) %}
+    <a class="btn btn-primary" href="{{ url_for('customer.book', service_id=person.service_id, professional=person.id) }}">Ask for {{ person.full_name.split(' ')[0] }}</a>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

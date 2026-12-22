@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import action, field %}
+{% block title %}{{ service.name if service else 'New service' }}{% endblock %}
+{% block page_class %}{{ '' if service else 'page-narrow' }}{% endblock %}
+{% block content %}
+<h1>{{ service.name if service else 'New service' }}</h1>
+{% if service and not service.is_active %}<p class="muted">Hidden from customers.</p>{% endif %}
+<div class="{{ 'split' if service }} mt-4">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ field(form.name) }}
+    {{ field(form.description) }}
+    <div class="row">
+      <div class="col-sm-4">{{ field(form.base_price) }}</div>
+      <div class="col-sm-4">{{ field(form.duration_minutes) }}</div>
+      <div class="col-sm-4">{{ field(form.icon) }}</div>
+    </div>
+    <div class="actions">
+      <button type="submit" class="btn btn-primary">Save service</button>
+      <a class="btn btn-quiet" href="{{ url_for('admin.services') }}">Go back</a>
+    </div>
+  </form>
+  {% if service %}
+  <section>
+    <div class="section-head"><h2>Packages</h2><a class="btn btn-quiet" href="{{ url_for('admin.new_package', service_id=service.id) }}">New package</a></div>
+    {% for package in service.packages %}
+    <div class="review section-head">
+      <div><a href="{{ url_for('admin.edit_package', package_id=package.id) }}">{{ package.name }}</a>{% if not package.is_active %} <span class="muted">(hidden)</span>{% endif %}<br><span class="muted number">{{ package.price|rupees }}, {{ package.duration_minutes|duration }}</span></div>
+      {% if package.is_active %}
+      {{ action(url_for('admin.delete_package', package_id=package.id), 'Delete', 'btn-quiet btn-danger-quiet', about=package.name, confirm='Delete ' ~ package.name ~ '? If it has bookings it is hidden instead.', yes='Yes, delete it') }}
+      {% else %}
+      {{ action(url_for('admin.restore_package', package_id=package.id), 'Restore', about=package.name) }}
+      {% endif %}
+    </div>
+    {% else %}
+    <p class="empty mt-3">No packages yet. Customers can still book a standard visit at the base price.</p>
+    {% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

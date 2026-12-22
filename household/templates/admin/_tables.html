@@ -1,0 +1,110 @@
+{% from "_macros.html" import action, stars, status, visit %}
+
+{% macro requests_table(requests) %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th scope="col">Request</th><th scope="col">Customer</th><th scope="col">Professional</th><th scope="col">Asked on</th><th scope="col">Visit</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+      {% for req in requests %}
+      <tr>
+        <td class="row-title"><a href="{{ url_for('admin.request_detail', request_id=req.id) }}">{{ req.id }}: {{ req.title }}</a></td>
+        <td data-label="Customer">{{ req.customer.full_name }}</td>
+        <td data-label="Professional">{{ req.professional.full_name if req.professional else 'Nobody yet' }}</td>
+        <td data-label="Asked on">{{ req.date_of_request|day }}</td>
+        <td data-label="Visit">{{ visit(req) }}</td>
+        <td data-label="Status"><span>{{ status(req.status) }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% macro professionals_table(rows) %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th scope="col">Name</th><th scope="col">Service</th><th scope="col">Experience</th><th scope="col">Rating</th><th scope="col">City</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      {% set person = row.professional %}
+      <tr>
+        <td class="row-title"><a href="{{ url_for('admin.professional_detail', professional_id=person.id) }}">{{ person.full_name }}</a></td>
+        <td data-label="Service">{{ person.service.name }}</td>
+        <td data-label="Experience">{{ person.experience_years }} year{{ '' if person.experience_years == 1 else 's' }}</td>
+        <td data-label="Rating"><span>{{ stars(row.rating, row.review_count) }}</span></td>
+        <td data-label="City">{{ person.city }}</td>
+        <td data-label="Status"><span>{{ status('blocked' if person.user.is_blocked else person.approval) }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% macro customers_table(customers) %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">City</th><th scope="col">Joined</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+      {% for person in customers %}
+      <tr>
+        <td class="row-title"><a href="{{ url_for('admin.customer_detail', customer_id=person.id) }}">{{ person.full_name }}</a></td>
+        <td data-label="Email">{{ person.user.email }}</td>
+        <td data-label="Phone" class="number">{{ person.phone }}</td>
+        <td data-label="City">{{ person.city }}, {{ person.pin_code }}</td>
+        <td data-label="Joined">{{ person.user.created_at|day }}</td>
+        <td data-label="Status">{% if person.user.is_blocked %}<span>{{ status('blocked') }}</span>{% else %}Active{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% macro services_table(services) %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th scope="col">Service</th><th scope="col">Base price</th><th scope="col">Time</th><th scope="col">Packages</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+      {% for service in services %}
+      <tr>
+        <td class="row-title"><a href="{{ url_for('admin.edit_service', service_id=service.id) }}">{{ service.name }}</a>{% if not service.is_active %} <span class="muted">(hidden)</span>{% endif %}</td>
+        <td data-label="Base price" class="number">{{ service.base_price|rupees }}</td>
+        <td data-label="Time" class="number">{{ service.duration_minutes|duration }}</td>
+        <td data-label="Packages" class="number">{{ service.active_packages|length }}</td>
+        <td class="row-actions"><div class="actions">
+          <a class="btn btn-quiet" href="{{ url_for('admin.edit_service', service_id=service.id) }}">Edit<span class="visually-hidden"> {{ service.name }}</span></a>
+          {% if service.is_active %}
+          {{ action(url_for('admin.delete_service', service_id=service.id), 'Delete', 'btn-quiet btn-danger-quiet', about=service.name, confirm='Delete ' ~ service.name ~ '? If it has bookings or professionals it is hidden instead, so their history stays.', yes='Yes, delete it') }}
+          {% else %}
+          {{ action(url_for('admin.restore_service', service_id=service.id), 'Restore', about=service.name) }}
+          {% endif %}
+        </div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+
+{% macro block_form(user, form) %}
+<section class="form-section">
+  {% if user.is_blocked %}
+  <h2>Blocked</h2>
+  <p>Reason: {{ user.blocked_reason }}</p>
+  {{ action(url_for('admin.unblock_user', user_id=user.id), 'Unblock') }}
+  {% else %}
+  <h2>Block this account</h2>
+  <p>They are signed out at once. {{ 'Their unfinished jobs go back to the open list.' if user.is_professional else 'Their open requests are cancelled.' }}</p>
+  <form method="post" action="{{ url_for('admin.block_user', user_id=user.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label class="form-label" for="block-reason">Reason</label>
+      <input class="form-control" id="block-reason" name="reason" required minlength="5" maxlength="300" aria-describedby="block-help">
+      <div class="field-help" id="block-help">For example: repeated poor reviews, or a false certificate. They see this when they try to sign in.</div>
+    </div>
+    <button type="submit" class="btn btn-quiet btn-danger-quiet">Block account</button>
+  </form>
+  {% endif %}
+</section>
+{% endmacro %}

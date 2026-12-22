@@ -1,0 +1,103 @@
+{% from "_macros.html" import icon %}
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Household services{% endblock %} | A-Z Household Services</title>
+  <meta name="description" content="{% block description %}Book an approved professional for plumbing, cleaning, repairs and other work around the home.{% endblock %}">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/archivo.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to the main content</a>
+{% if demo_mode %}
+<div class="demo-note"><div class="page">This is a demo. Everyone here is made up and the data resets every night, so please do not enter real details.</div></div>
+{% endif %}
+<header class="site-header">
+  <nav class="navbar navbar-expand-lg" aria-label="Main">
+    <div class="page d-flex flex-wrap align-items-center justify-content-between">
+      <a class="brand" href="{{ home_url() }}"><span class="brand-mark">A–Z</span> Household Services</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-controls="menu" aria-expanded="false" aria-label="Menu">{{ icon('list') }}</button>
+      <div class="collapse navbar-collapse flex-grow-0" id="menu">
+        {% macro link(endpoint, label) %}
+        <li class="nav-item"><a class="nav-link" href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a></li>
+        {% endmacro %}
+        <ul class="navbar-nav gap-lg-1 mt-2 mt-lg-0">
+          {% if not current_user.is_authenticated %}
+            {{ link('public.services', 'Services') }}
+            {{ link('auth.register', 'Register') }}
+            {{ link('auth.login', 'Sign in') }}
+          {% else %}
+            {% if current_user.is_admin %}
+              {{ link('admin.home', 'Home') }}
+              {{ link('admin.services', 'Services') }}
+              {{ link('admin.professionals', 'Professionals') }}
+              {{ link('admin.customers', 'Customers') }}
+              {{ link('admin.requests', 'Requests') }}
+              {{ link('admin.search', 'Search') }}
+              {{ link('admin.summary', 'Summary') }}
+            {% elif current_user.is_customer %}
+              {{ link('customer.home', 'Home') }}
+              {{ link('public.services', 'Search') }}
+              {{ link('customer.summary', 'Summary') }}
+            {% else %}
+              {{ link('professional.home', 'Home') }}
+              {% if current_user.professional.is_approved %}
+              {{ link('professional.search', 'Search') }}
+              {{ link('professional.summary', 'Summary') }}
+              {% endif %}
+            {% endif %}
+            {{ link('auth.profile', 'Profile') }}
+            <li class="nav-item">
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="nav-link">Sign out</button>
+              </form>
+            </li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1">
+  {% block full_width %}{% endblock %}
+  <div class="page {% block page_class %}{% endblock %}">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div role="status">
+      {% for category, message in messages %}
+      <div class="message message-{{ category }}">{{ icon({'success': 'check-lg', 'danger': 'exclamation-triangle', 'warning': 'exclamation-triangle'}.get(category, 'info-circle')) }}<span>{{ message }}</span></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>A-Z Household Services</span>
+    <a href="{{ url_for('public.services') }}">All services</a>
+  </div>
+</footer>
+
+<dialog id="confirm-dialog" aria-labelledby="confirm-text">
+  <form method="dialog">
+    <p id="confirm-text" data-text></p>
+    <div class="actions">
+      <button type="submit" class="btn btn-primary" value="yes" data-yes>Yes, continue</button>
+      <button type="submit" class="btn btn-quiet" value="no">Go back</button>
+    </div>
+  </form>
+</dialog>
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
