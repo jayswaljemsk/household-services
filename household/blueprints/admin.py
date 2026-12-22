@@ -1,7 +1,9 @@
 """Pages for the admin: approvals, services, people, requests and summary."""
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask_login import current_user
 from sqlalchemy import select
+from sqlalchemy.orm import aliased
 
 from ..access import admin_required
 from ..errors import ServiceError
@@ -9,14 +11,62 @@ from ..extensions import db
 from ..forms import PackageForm, ReasonForm, ServiceForm
 from ..models import (
     Approval,
+    Customer,
     Package,
     Professional,
+    Role,
     Service,
+    ServiceRequest,
+    Status,
+    User,
 )
-from ..services import accounts, catalogue, reports
+from ..services import accounts, catalogue, lifecycle, reports
 from ..web import attempt, flash_form_errors, go_back
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+PER_PAGE = 12
+SEARCH_KINDS = ("professionals", "customers", "requests", "services")
+
+
+def _find_requests(text: str = "", status: str = ""):
+    professional = aliased(Professional)
+    query = (
+        select(ServiceRequest)
+        .join(Customer, Customer.id == ServiceRequest.customer_id)
+        .join(Service, Service.id == ServiceRequest.service_id)
+        .outerjoin(professional, professional.id == ServiceRequest.professional_id)
+    )
+    if status in set(Status):
+        query = query.where(ServiceRequest.status == status)
+    if text:
+        query = query.where(
+            catalogue.matches(
+                text,
+                Customer.full_name,
+                professional.full_name,
+                Service.name,
+                ServiceRequest.status,
+                ServiceRequest.city,
+                ServiceRequest.pin_code,
+            )
+        )
+    return db.paginate(
+        query.order_by(ServiceRequest.date_of_request.desc(), ServiceRequest.id.desc()),
+        per_page=PER_PAGE,
+        max_per_page=PER_PAGE,
+    )
+
+
+def _find_customers(text: str = ""):
+    query = select(Customer).join(User)
+    if text:
+        query = query.where(
+            catalogue.matches(
+                text, Customer.full_name, User.email, Customer.city, Customer.pin_code
+            )
+        )
+    return db.session.scalars(query.order_by(Customer.full_name)).all()
 
 
 @bp.get("/")
@@ -27,6 +77,7 @@ def home():
         counts=reports.admin_counts(),
         waiting=catalogue.all_professionals(approval=Approval.PENDING),
         services=db.session.scalars(select(Service).order_by(Service.name)).all(),
+        recent=_find_requests().items[:6],
     )
 
 
@@ -160,6 +211,7 @@ def professional_detail(professional_id):
         "admin/professional.html",
         person=professional,
         rating=reports.rating_of(professional),
+        requests=sorted(professional.requests, key=lambda r: r.id, reverse=True)[:20],
         reason_form=ReasonForm(),
     )
 
@@ -193,3 +245,103 @@ def reject_professional(professional_id):
     else:
         flash_form_errors(form)
     return redirect(url_for("admin.professional_detail", professional_id=professional_id))
+
+
+@bp.get("/customers")
+@admin_required
+def customers():
+    return render_template("admin/customers.html", customers=_find_customers())
+
+
+@bp.get("/customers/<int:customer_id>")
+@admin_required
+def customer_detail(customer_id):
+    customer = db.get_or_404(Customer, customer_id)
+    return render_template(
+        "admin/customer.html",
+        person=customer,
+        requests=sorted(customer.requests, key=lambda r: r.id, reverse=True)[:20],
+        reason_form=ReasonForm(),
+    )
+
+
+def _person_url(user: User) -> str:
+    if user.role == Role.PROFESSIONAL:
+        return url_for("admin.professional_detail", professional_id=user.professional.id)
+    if user.role == Role.CUSTOMER:
+        return url_for("admin.customer_detail", customer_id=user.customer.id)
+    return url_for("admin.home")
+
+
+@bp.post("/users/<int:user_id>/block")
+@admin_required
+def block_user(user_id):
+    user = db.get_or_404(User, user_id)
+    form = ReasonForm()
+    if form.validate_on_submit():
+        attempt(
+            accounts.block,
+            user,
+            form.reason.data,
+            by=current_user,
+            success=f"{user.display_name} is blocked and signed out.",
+        )
+    else:
+        flash_form_errors(form)
+    return redirect(_person_url(user))
+
+
+@bp.post("/users/<int:user_id>/unblock")
+@admin_required
+def unblock_user(user_id):
+    user = db.get_or_404(User, user_id)
+    attempt(accounts.unblock, user, success=f"{user.display_name} can sign in again.")
+    return redirect(_person_url(user))
+
+
+# --- Requests, search and summary -------------------------------------------------------
+
+
+@bp.get("/requests")
+@admin_required
+def requests():
+    status = request.args.get("status", "")
+    return render_template(
+        "admin/requests.html", page=_find_requests(status=status), status_filter=status
+    )
+
+
+@bp.get("/requests/<int:request_id>")
+@admin_required
+def request_detail(request_id):
+    return render_template(
+        "admin/request.html",
+        req=lifecycle.get_visible(request_id, current_user),
+        show_contact=True,
+    )
+
+
+@bp.get("/search")
+@admin_required
+def search():
+    text = request.args.get("q", "").strip()[:80]
+    kind = request.args.get("kind", "")
+    if kind not in SEARCH_KINDS:
+        kind = "professionals"
+    results = None
+    if text:
+        if kind == "professionals":
+            results = catalogue.all_professionals(text)
+        elif kind == "customers":
+            results = _find_customers(text)
+        elif kind == "requests":
+            results = _find_requests(text)
+        else:
+            results = db.session.scalars(
+                select(Service)
+                .where(catalogue.matches(text, Service.name, Service.description))
+                .order_by(Service.name)
+            ).all()
+    return render_template(
+        "admin/search.html", q=text, kind=kind, kinds=SEARCH_KINDS, results=results
+    )

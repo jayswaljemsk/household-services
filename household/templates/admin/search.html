@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, pager %}
+{% from "admin/_tables.html" import customers_table, professionals_table, requests_table, services_table with context %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Search</h1>
+<form class="row g-3 align-items-end mt-2" role="search">
+  <div class="col-md-3">
+    <label class="form-label" for="kind">Look in</label>
+    <select class="form-select" id="kind" name="kind">
+      {% for value in kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ value|capitalize }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-7">
+    <label class="form-label" for="q">Name, email, city, PIN code or status</label>
+    <input class="form-control" type="search" id="q" name="q" value="{{ q }}" maxlength="80" required>
+  </div>
+  <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">{{ icon('search') }}Search</button></div>
+</form>
+{% if results is not none %}
+{% set rows = results.items if kind == 'requests' else results %}
+{% set total = results.total if kind == 'requests' else results|length %}
+<section class="section">
+  <h2>{{ total }} result{{ '' if total == 1 else 's' }} in {{ kind }}</h2>
+  {% if not rows %}<p class="empty">Nothing matches “{{ q }}”.</p>
+  {% elif kind == 'professionals' %}{{ professionals_table(rows) }}
+  {% elif kind == 'customers' %}{{ customers_table(rows) }}
+  {% elif kind == 'services' %}{{ services_table(rows) }}
+  {% else %}{{ requests_table(rows) }}{{ pager(results, 'admin.search', kind=kind, q=q) }}{% endif %}
+</section>
+{% endif %}
+{% endblock %}

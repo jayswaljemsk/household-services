@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import action, stars, status %}
+{% from "admin/_tables.html" import requests_table, block_form with context %}
 {% block title %}{{ person.full_name }}{% endblock %}
 {% block content %}
 <div class="split">
@@ -36,4 +37,9 @@
     {% endif %}
   </aside>
 </div>
+<section class="section">
+  <h2>Requests</h2>
+  {% if requests %}{{ requests_table(requests) }}{% else %}<p class="empty">No jobs yet.</p>{% endif %}
+</section>
+{{ block_form(person.user, reason_form) }}
 {% endblock %}

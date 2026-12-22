@@ -32,6 +32,9 @@
               {{ link('admin.home', 'Home') }}
               {{ link('admin.services', 'Services') }}
               {{ link('admin.professionals', 'Professionals') }}
+              {{ link('admin.customers', 'Customers') }}
+              {{ link('admin.requests', 'Requests') }}
+              {{ link('admin.search', 'Search') }}
             {% elif current_user.is_customer %}
               {{ link('customer.home', 'Home') }}
               {{ link('public.services', 'Search') }}

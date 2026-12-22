@@ -5,7 +5,7 @@ from conftest import PDF, text_of, upload
 
 from household.extensions import db
 from household.models import Approval, Package, Service
-from household.services import catalogue, lifecycle
+from household.services import accounts, catalogue, lifecycle
 
 SERVICE = {
     "name": "Painting",
@@ -61,6 +61,13 @@ def test_an_approved_professional_cannot_swap_the_document(world):
     assert person.is_approved
 
 
+def test_the_admin_cannot_be_blocked(world, admin):
+    boss = accounts.find_by_email("boss@example.com")
+    admin.post(f"/admin/users/{boss.id}/block", data={"reason": "just testing"})
+    db.session.refresh(boss)
+    assert not boss.is_blocked
+
+
 def test_services_can_be_added_changed_and_deleted(world, admin):
     admin.post("/admin/services/new", data=SERVICE)
     service = db.session.query(Service).filter_by(name="Painting").one()
@@ -108,6 +115,24 @@ def test_packages_can_be_added_changed_and_deleted(world, admin):
     assert package.price == 350
     admin.post(f"/admin/packages/{package.id}/delete")
     assert db.session.query(Package).filter_by(name="New tap").count() == 0
+
+
+@pytest.mark.parametrize(
+    ("kind", "text", "found"),
+    [
+        ("professionals", "ravi", "Ravi"),
+        ("professionals", "plumb", "Ravi"),
+        ("customers", "600036", "Asha"),
+        ("requests", "requested", "Plumbing: standard visit"),
+        ("services", "clean", "Home cleaning"),
+    ],
+)
+def test_admin_search(world, admin, kind, text, found):
+    world.professional()
+    world.request(world.customer())
+    response = admin.get("/admin/search", query_string={"kind": kind, "q": text})
+    assert "1 result " in text_of(response)
+    assert found in response.text
 
 
 def test_search_treats_wildcards_as_plain_text(world):
