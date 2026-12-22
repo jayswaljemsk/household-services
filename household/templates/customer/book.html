@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, errors %}
+{% from "customer/_details_fields.html" import when_and_where %}
+{% block title %}Book {{ service.name }}{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<h1>Book {{ service.name|lower if service.name[:2] != 'AC' else service.name }}</h1>
+<p class="lead-text">Nothing is charged now. You pay after the job is closed.</p>
+<form method="post" class="mt-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset class="field">
+    <legend><h2 class="mb-1">What do you need?</h2></legend>
+    {% for option in form.package_id %}
+    {% set package = service.active_packages[loop.index0 - 1] if loop.index0 else none %}
+    <label class="choice" for="{{ option.id }}">
+      {{ option(required=true) }}
+      <span class="choice-text"><strong>{{ option.label.text }}</strong><span class="muted">{{ package.description if package else 'Someone comes to look, and fixes small things on the spot.' }}</span></span>
+      <span class="number">{{ (package.price if package else service.base_price)|rupees }}</span>
+    </label>
+    {% endfor %}
+    {{ errors(form.package_id) }}
+  </fieldset>
+  {{ field(form.professional_id) }}
+  {{ when_and_where(form) }}
+  <button type="submit" class="btn btn-primary">Send request</button>
+</form>
+{% endblock %}
