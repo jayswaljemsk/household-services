@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Help at home, A to Z{% endblock %}
+{% block full_width %}
+<div class="opening">
+  <div class="page">
+    <h1>Help at home, from A to Z</h1>
+    <p>Every professional here has had their documents checked before taking a job.</p>
+    <form class="search-bar" action="{{ url_for('public.services') }}" role="search">
+      <div>
+        <label class="form-label" for="q">What needs doing?</label>
+        <input class="form-control" id="q" name="q" type="search" maxlength="80" placeholder="Leaking tap">
+      </div>
+      <div>
+        <label class="form-label" for="pin">PIN code</label>
+        <input class="form-control" id="pin" name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" title="6 digits" autocomplete="postal-code" placeholder="600036">
+      </div>
+      <button type="submit" class="btn btn-primary">{{ icon('search') }}Search</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block content %}
+<ul class="letters plain-list" aria-label="Services by first letter">
+  {% for letter, group in by_letter.items() %}
+  <li>{% if group %}<a href="#letter-{{ letter }}" aria-label="{{ letter }}, {{ group|length }} service{{ '' if group|length == 1 else 's' }}">{{ letter }}</a>{% else %}<span aria-hidden="true">{{ letter }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+<h2 class="visually-hidden">All services</h2>
+<div class="directory mt-4">
+  {% for letter, group in by_letter.items() if group %}
+  <section class="directory-letter" id="letter-{{ letter }}">
+    <h3>{{ letter }}</h3>
+    <ul class="entry-list plain-list">
+      {% for service in group %}
+      <li><a class="entry" href="{{ url_for('public.service', service_id=service.id) }}">
+        <strong>{{ service.name }}</strong><span class="number">from {{ service.base_price|rupees }}</span>
+        <span class="muted">{{ service.description }}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% else %}
+  <p class="empty">No services have been added yet.</p>
+  {% endfor %}
+</div>
+{% endblock %}

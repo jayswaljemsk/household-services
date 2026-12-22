@@ -22,7 +22,11 @@ def create_app(overrides: dict | None = None) -> Flask:
     db.init_app(app)
     csrf.init_app(app)
 
-    from . import cli
+    from . import cli, web
+    from .blueprints import public
 
+    for module in (public,):
+        app.register_blueprint(module.bp)
     cli.register(app)
+    web.register(app)
     return app
