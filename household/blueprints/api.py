@@ -9,7 +9,7 @@ from ..errors import InvalidInput
 from ..extensions import db
 from ..forms import RequestDetailsForm
 from ..models import ServiceRequest, Status
-from ..services import catalogue, lifecycle, reports
+from ..services import availability, catalogue, lifecycle, reports
 from .public import read_search
 
 bp = Blueprint("api", __name__, url_prefix="/api/v1")
@@ -19,7 +19,7 @@ PER_PAGE = 20
 
 @bp.before_request
 def require_sign_in():
-    public = {"api.services", "api.service", "api.professionals"}
+    public = {"api.services", "api.service", "api.professionals", "api.free_times"}
     if request.endpoint not in public and not current_user.is_authenticated:
         return jsonify(error="Sign in first."), 401
     return None
@@ -104,6 +104,24 @@ def professionals():
             }
             for r in rows
         ]
+    )
+
+
+@bp.get("/availability")
+def free_times():
+    """Who offers a service near a PIN code, and when they are free in the next two weeks."""
+    _, pin_code, problem = read_search()
+    service_id = request.args.get("service_id", type=int)
+    if problem or not pin_code or not service_id:
+        raise InvalidInput("Send service_id and a 6-digit pin.")
+    catalogue.get_service(service_id)
+    rows = catalogue.professionals_for(service_id, pin_code)
+    return jsonify(
+        professionals=[
+            {"id": r.professional.id, "name": r.professional.full_name, "rating": r.rating}
+            for r in rows
+        ],
+        times=availability.timetable([r.professional for r in rows]),
     )
 
 
