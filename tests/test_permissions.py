@@ -1,6 +1,62 @@
 """Who can open what: between roles, and between two people with the same role."""
 
+import pytest
+
+from household.extensions import db
 from household.models import Approval
+
+ADMIN_PAGES = [
+    "/admin/",
+    "/admin/services",
+    "/admin/services/new",
+    "/admin/professionals",
+    "/admin/customers",
+    "/admin/requests",
+    "/admin/search",
+]
+CUSTOMER_PAGES = ["/customer/", "/customer/book/1"]
+PROFESSIONAL_PAGES = ["/professional/", "/professional/search"]
+
+
+@pytest.mark.parametrize("url", ADMIN_PAGES + CUSTOMER_PAGES + PROFESSIONAL_PAGES)
+def test_visitors_are_sent_to_sign_in(client, world, url):
+    response = client.get(url)
+    assert response.status_code == 302
+    assert response.location.startswith("/login?next=")
+
+
+def test_each_role_only_opens_its_own_pages(world):
+    clients = {
+        "admin": world.sign_in(world.admin()),
+        "customer": world.sign_in(world.customer()),
+        "professional": world.sign_in(world.professional()),
+    }
+    pages = {
+        "admin": ADMIN_PAGES,
+        "customer": CUSTOMER_PAGES,
+        "professional": PROFESSIONAL_PAGES,
+    }
+    for role, client in clients.items():
+        for owner, urls in pages.items():
+            for url in urls:
+                expected = 200 if role == owner else 403
+                assert client.get(url).status_code == expected, (role, url)
+
+
+def test_only_the_admin_can_use_admin_actions(world):
+    customer, professional = world.customer(), world.professional(approval=Approval.PENDING)
+    urls = [
+        f"/admin/professionals/{professional.id}/approve",
+        f"/admin/users/{customer.user_id}/block",
+        f"/admin/services/{world.plumbing.id}/delete",
+        "/admin/services/new",
+    ]
+    for person in (customer, professional):
+        client = world.sign_in(person)
+        for url in urls:
+            assert client.post(url, data={"reason": "because"}).status_code == 403
+    db.session.refresh(professional)
+    assert professional.approval == Approval.PENDING
 
 
 def test_a_professional_cannot_touch_someone_elses_job(world):
@@ -49,6 +105,29 @@ def test_documents_open_only_for_the_admin_and_their_owner(client, world):
         assert response.mimetype == "application/pdf"
         assert response.headers["X-Content-Type-Options"] == "nosniff"
         assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_a_blocked_user_is_signed_out_at_once(world):
+    customer = world.customer()
+    client = world.sign_in(customer)
+    admin = world.sign_in(world.admin())
+    admin.post(f"/admin/users/{customer.user_id}/block", data={"reason": "Fake bookings"})
+    assert client.get("/customer/").status_code == 302
+    response = client.post(
+        "/login", data={"email": customer.user.email, "password": "correct horse 9"}
+    )
+    assert "Fake bookings" in response.text
+
+    admin.post(f"/admin/users/{customer.user_id}/unblock")
+    assert world.sign_in(customer).get("/customer/").status_code == 200
+
+
+def test_changes_are_never_made_by_a_link(app):
+    """Every address that only changes something must refuse GET."""
+    verbs = ("delete", "restore", "block", "unblock", "approve", "accept", "reject", "cancel")
+    for rule in app.url_map.iter_rules():
+        if rule.rule.rsplit("/", 1)[-1] in {*verbs, "close", "reopen", "logout", "review"}:
+            assert "GET" not in rule.methods, rule.rule
 
 
 def test_security_headers(client, world):

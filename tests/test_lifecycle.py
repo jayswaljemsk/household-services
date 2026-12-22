@@ -9,8 +9,8 @@ from sqlalchemy import update
 from household.clock import today
 from household.errors import InvalidInput, NotFound, ServiceError
 from household.extensions import db
-from household.models import ServiceRequest, Status
-from household.services import lifecycle
+from household.models import Approval, ServiceRequest, Status
+from household.services import accounts, lifecycle
 
 CARD = {
     "card_name": "Asha",
@@ -94,6 +94,17 @@ def test_booking_checks_each_field(world, changes, message):
 def test_a_package_from_another_service_is_refused(world):
     with pytest.raises(InvalidInput):
         world.request(world.customer(), package=world.cleaning.packages[0])
+
+
+@pytest.mark.parametrize("problem", ["pending", "blocked", "other service"])
+def test_only_available_professionals_can_be_asked_for(world, problem):
+    service = world.cleaning if problem == "other service" else world.plumbing
+    approval = Approval.PENDING if problem == "pending" else Approval.APPROVED
+    professional = world.professional(service=service, approval=approval)
+    if problem == "blocked":
+        accounts.block(professional.user, "Poor reviews", by=world.admin())
+    with pytest.raises(InvalidInput):
+        world.request(world.customer(), professional=professional)
 
 
 def test_the_first_professional_to_accept_gets_the_job(world):
@@ -250,3 +261,19 @@ def test_the_price_does_not_change_after_booking(world):
     world.plumbing.base_price = 9999
     db.session.commit()
     assert world.reload(request).price == 250
+
+
+def test_blocking_a_professional_frees_their_jobs(world):
+    customer, ravi = world.customer(), world.professional("ravi")
+    active, done = world.assigned(customer, ravi), world.closed(customer, ravi)
+    accounts.block(ravi.user, "Poor reviews", by=world.admin())
+    active, done = world.reload(active), world.reload(done)
+    assert (active.status, active.professional_id) == (Status.REQUESTED, None)
+    assert (done.status, done.professional_id) == (Status.CLOSED, ravi.id)
+
+
+def test_blocking_a_customer_cancels_their_open_requests(world):
+    customer = world.customer()
+    request = world.request(customer)
+    accounts.block(customer.user, "Fake bookings", by=world.admin())
+    assert world.reload(request).status == Status.CANCELLED
