@@ -5,5 +5,11 @@
   "functions": {
     "wsgi.py": { "excludeFiles": "{tests/**,docs/**,.github/**}" }
   },
+  "headers": [
+    {
+      "source": "/static/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ],
   "crons": [{ "path": "/internal/reset-demo", "schedule": "30 20 * * *" }]
 }
