@@ -3,7 +3,7 @@
 {% from "_job.html" import history, job_sheet, person_card, price_card with context %}
 {% block title %}Booking {{ req.id }}{% endblock %}
 {% block content %}
-<a class="back-link" href="{{ url_for('admin.requests') }}">{{ icon('chevron-left') }}Requests</a>
+<a class="back-link" href="{{ url_for('admin.requests') }}">{{ icon('chevron-left') }}Bookings</a>
 <div class="split">
   <div>
     {{ job_sheet(req, show_address=true) }}

@@ -1,87 +1,76 @@
 {% extends "base.html" %}
-{% from "_macros.html" import action, stars, status, visit %}
-{% block title %}Your work{% endblock %}
-{% macro job_table(jobs) %}
-<div class="table-wrap">
-  <table class="data-table stacks">
-    <thead><tr><th scope="col">Job</th><th scope="col">When</th><th scope="col">Customer</th><th scope="col">Address</th><th scope="col"><span class="visually-hidden">Close</span></th></tr></thead>
-    <tbody>
-      {% for req in jobs %}
-      <tr>
-        <td class="row-title"><a href="{{ url_for('professional.request_detail', request_id=req.id) }}">{{ req.title }}</a></td>
-        <td data-label="When">{{ visit(req) }}</td>
-        <td data-label="Customer"><span>{{ req.customer.full_name }}<br><a href="tel:+91{{ req.customer.phone }}">{{ req.customer.phone }}</a></span></td>
-        <td data-label="Address">{{ req.address }}, {{ req.city }} {{ req.pin_code }}</td>
-        <td class="row-actions"><div class="actions"><a class="btn btn-quiet" href="{{ url_for('professional.request_detail', request_id=req.id) }}">{{ 'Finish job' if req.started_at else 'Start job' if req.scheduled_date <= today else 'Details' }}<span class="visually-hidden">: {{ req.title }}</span></a></div></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endmacro %}
+{% from "_macros.html" import action, avatar, booking_row, icon, stage, visit %}
+{% block title %}Today{% endblock %}
+{% macro url(req) %}{{ url_for('professional.request_detail', request_id=req.id) }}{% endmacro %}
 {% block content %}
 <h1>Hello, {{ professional.full_name.split(' ')[0] }}</h1>
-<p>{{ professional.service.name }}, {{ professional.city }}. {{ stars(rating[0], rating[1]) }}</p>
+<dl class="figures">
+  <div><dt>{{ 'Job' if due|length == 1 else 'Jobs' }} today</dt><dd>{{ due|length }}</dd></div>
+  <div><dt>To answer</dt><dd>{{ waiting|length }}</dd></div>
+  <div><dt>Earned in 30 days</dt><dd>{{ earnings.month|rupees }}</dd></div>
+  <div><dt>{% if rating[0] %}Rating from {{ rating[1] }} review{{ '' if rating[1] == 1 else 's' }}{% else %}No reviews yet{% endif %}</dt><dd>{{ rating[0] or '–' }}</dd></div>
+</dl>
 
-<section class="section">
+<section class="section-tight">
   <h2>Today</h2>
-  {% if due %}{{ job_table(due) }}{% else %}<p class="empty">No jobs today.</p>{% endif %}
+  {% for req in due %}
+  <article class="card-box today-job">
+    <div class="today-main">
+      <div class="section-head mb-1"><h3 class="mb-0"><a href="{{ url(req) }}">{{ req.title }}</a></h3>{{ stage(req) }}</div>
+      <p class="mb-1">{% if req.scheduled_date < today %}{{ req.scheduled_date|weekday }}. {% endif %}{{ req.slot_label }}</p>
+      <p class="mb-1">{{ req.customer.full_name }}, <a href="tel:+91{{ req.customer.phone }}">{{ req.customer.phone }}</a></p>
+      <p><a href="https://www.google.com/maps/search/?api=1&query={{ (req.address ~ ', ' ~ req.city ~ ' ' ~ req.pin_code)|urlencode }}" target="_blank" rel="noopener">{{ icon('geo-alt') }} {{ req.address }}, {{ req.city }} {{ req.pin_code }}</a></p>
+      {% if req.notes %}<p class="muted">“{{ req.notes }}”</p>{% endif %}
+    </div>
+    {% if req.started_at %}
+    {{ action(url_for('professional.close_request', request_id=req.id), 'Finish job', 'btn-primary', about=req.title, confirm='Is the work finished? The customer can pay after this.', yes='Yes, it is finished', next=url_for('professional.home')) }}
+    {% else %}
+    <form class="code-form" method="post" action="{{ url_for('professional.start_request', request_id=req.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-label" for="code-{{ req.id }}">Code from {{ req.customer.full_name.split(' ')[0] }}</label>
+      <div class="d-flex gap-2">
+        {{ start_form.code(id='code-%s' % req.id, class='form-control') }}
+        <button type="submit" class="btn btn-primary">Start<span class="visually-hidden"> {{ req.title }}</span></button>
+      </div>
+    </form>
+    {% endif %}
+  </article>
+  {% else %}
+  <p class="empty">No jobs today.</p>
+  {% endfor %}
 </section>
 
-<section class="section">
+<section class="section-tight">
   <h2>Requests to answer</h2>
   {% if waiting %}
-  <div class="table-wrap">
-    <table class="data-table stacks">
-      <thead><tr><th scope="col">Job</th><th scope="col">When</th><th scope="col">Customer</th><th scope="col">Area</th><th scope="col">Price</th><th scope="col"><span class="visually-hidden">Answer</span></th></tr></thead>
-      <tbody>
-        {% for req in waiting %}
-        <tr>
-          <td class="row-title"><a href="{{ url_for('professional.request_detail', request_id=req.id) }}">{{ req.title }}</a>{% if req.professional_id %}<br><span class="muted">Asked for you by name</span>{% endif %}</td>
-          <td data-label="When">{{ visit(req) }}</td>
-          <td data-label="Customer">{{ req.customer.full_name }}</td>
-          <td data-label="Area">{{ req.city }}, {{ req.pin_code }}</td>
-          <td data-label="Price" class="number">{{ req.price|rupees }}</td>
-          <td class="row-actions"><div class="actions">
-            {{ action(url_for('professional.accept_request', request_id=req.id), 'Accept', 'btn-primary', about=req.title) }}
-            {{ action(url_for('professional.reject_request', request_id=req.id), 'Reject', about=req.title) }}
-          </div></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="card-grid wide-cards">
+    {% for req in waiting %}
+    {% set clash = (req.scheduled_date, req.slot) in busy %}
+    <article class="card-box person-card">
+      <div>
+        <div class="section-head mb-1"><h3 class="mb-0"><a href="{{ url(req) }}">{{ req.title }}</a></h3><span class="strong number">{{ req.price|rupees }}</span></div>
+        <p>{{ visit(req) }}</p>
+        <p class="muted">{{ req.customer.full_name.split(' ')[0] }} in {{ req.city }}, {{ req.pin_code }}</p>
+        {% if req.notes %}<p class="muted">“{{ req.notes }}”</p>{% endif %}
+        {% if req.professional_id %}<p class="strong">Asked for you by name</p>{% endif %}
+      </div>
+      {% if clash %}<p class="message message-warning mb-0">{{ icon('calendar3') }}<span>You have another job at that time.</span></p>{% endif %}
+      <div class="actions mt-auto">
+        {% if not clash %}{{ action(url_for('professional.accept_request', request_id=req.id), 'Accept', 'btn-primary', about=req.title) }}{% endif %}
+        {{ action(url_for('professional.reject_request', request_id=req.id), 'Reject', about=req.title) }}
+      </div>
+    </article>
+    {% endfor %}
   </div>
-  {% else %}<p class="empty">Nothing is waiting. New {{ professional.service.name }} requests show up here.</p>{% endif %}
+  {% else %}<p class="empty">Nothing is waiting. We tell you when someone near you needs {{ professional.service.name|lower if professional.service.name[:2] != 'AC' else professional.service.name }}.</p>{% endif %}
 </section>
 
 {% if upcoming %}
-<section class="section">
-  <h2>Coming up</h2>
-  {{ job_table(upcoming) }}
+<section class="section-tight">
+  <div class="section-head"><h2>Coming up</h2><a href="{{ url_for('professional.search') }}">All jobs</a></div>
+  <div class="booking-list">
+    {% for req in upcoming %}{{ booking_row(req, url(req), req.customer.full_name) }}{% endfor %}
+  </div>
 </section>
 {% endif %}
-
-<section class="section">
-  <div class="section-head">
-    <h2>Closed</h2>
-    <a href="{{ url_for('professional.search', status='closed') }}">See all closed jobs</a>
-  </div>
-  {% if closed %}
-  <div class="table-wrap">
-    <table class="data-table stacks">
-      <thead><tr><th scope="col">Job</th><th scope="col">Closed on</th><th scope="col">Customer</th><th scope="col">Rating</th></tr></thead>
-      <tbody>
-        {% for req in closed %}
-        <tr>
-          <td class="row-title"><a href="{{ url_for('professional.request_detail', request_id=req.id) }}">{{ req.title }}</a></td>
-          <td data-label="Closed on">{{ req.date_of_completion|day }}</td>
-          <td data-label="Customer">{{ req.customer.full_name }}</td>
-          <td data-label="Rating"><span>{{ stars(req.review.rating if req.review else none) }}</span></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}<p class="empty">Jobs you finish are listed here with their rating.</p>{% endif %}
-</section>
 {% endblock %}

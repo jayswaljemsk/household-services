@@ -1,25 +1,39 @@
 {% extends "base.html" %}
-{% from "admin/_tables.html" import professionals_table, requests_table, services_table with context %}
-{% block title %}Admin{% endblock %}
+{% from "_macros.html" import avatar, icon %}
+{% from "_charts.html" import chart, chart_scripts %}
+{% from "admin/_tables.html" import requests_table with context %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1>Admin</h1>
+<h1>Dashboard</h1>
 <dl class="figures">
-  <div><dt>Waiting for approval</dt><dd>{{ counts.waiting }}</dd></div>
-  <div><dt>Open requests</dt><dd>{{ counts.open }}</dd></div>
-  <div><dt>Approved professionals</dt><dd>{{ counts.professionals }}</dd></div>
-  <div><dt>Customers</dt><dd>{{ counts.customers }}</dd></div>
+  <div><dt><a href="{{ url_for('admin.professionals', approval='pending') }}">Waiting for approval</a></dt><dd>{{ counts.waiting }}</dd></div>
+  <div><dt><a href="{{ url_for('admin.requests') }}">Open bookings</a></dt><dd>{{ counts.open }}</dd></div>
+  <div><dt><a href="{{ url_for('admin.professionals', approval='approved') }}">Professionals</a></dt><dd>{{ counts.professionals }}</dd></div>
+  <div><dt><a href="{{ url_for('admin.customers') }}">Customers</a></dt><dd>{{ counts.customers }}</dd></div>
   <div><dt>Blocked accounts</dt><dd>{{ counts.blocked }}</dd></div>
 </dl>
-<section class="section">
+<section class="section-tight">
   <h2>Documents to check</h2>
-  {% if waiting %}{{ professionals_table(waiting) }}{% else %}<p class="empty">Nobody is waiting. New professionals show up here when they register.</p>{% endif %}
+  {% if waiting %}
+  <div class="card-grid">
+    {% for row in waiting %}
+    {% set person = row.professional %}
+    <article class="card-box person-card">
+      <div class="person">{{ avatar(person) }}<div><h3 class="mb-0">{{ person.full_name }}</h3><span class="muted">{{ person.service.name }}, {{ person.city }}</span></div></div>
+      <p class="muted">{{ person.description }}</p>
+      <a class="btn btn-quiet" href="{{ url_for('admin.professional_detail', professional_id=person.id) }}">{{ icon('file-earmark-text') }}Check<span class="visually-hidden"> {{ person.full_name }}</span></a>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">Nobody is waiting. New professionals show up here when they register.</p>{% endif %}
 </section>
-<section class="section">
-  <div class="section-head"><h2>Latest requests</h2><a href="{{ url_for('admin.requests') }}">See all requests</a></div>
-  {% if recent %}{{ requests_table(recent) }}{% else %}<p class="empty">No requests yet.</p>{% endif %}
-</section>
-<section class="section">
-  <div class="section-head"><h2>Services</h2><a class="btn btn-primary" href="{{ url_for('admin.new_service') }}">New service</a></div>
-  {% if services %}{{ services_table(services) }}{% else %}<p class="empty">Add the first service so customers have something to book.</p>{% endif %}
+<div class="charts">
+  {{ chart('requests_by_week', 'New bookings by week', 'Week starting', 'Bookings', direction='up') }}
+  {{ chart('requests_by_status', 'Bookings by status', 'Status', 'Bookings') }}
+</div>
+<section class="section-tight">
+  <div class="section-head"><h2>Latest bookings</h2><a href="{{ url_for('admin.requests') }}">See all</a></div>
+  {% if recent %}{{ requests_table(recent) }}{% else %}<p class="empty">No bookings yet.</p>{% endif %}
 </section>
 {% endblock %}
+{% block scripts %}{{ chart_scripts() }}{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_charts.html" import chart, chart_scripts %}
+{% block title %}Earnings{% endblock %}
+{% block content %}
+<h1>Earnings</h1>
+<dl class="figures">
+  <div><dt>Last 30 days</dt><dd>{{ earnings.month|rupees }}</dd></div>
+  <div><dt>In total</dt><dd>{{ earnings.total|rupees }}</dd></div>
+  <div><dt>Still to be paid</dt><dd>{{ earnings.unpaid|rupees }}</dd></div>
+  <div><dt>Jobs done</dt><dd>{{ jobs_done }}</dd></div>
+</dl>
+<div class="charts">
+  {{ chart('earned_by_week', 'Earned by week', 'Week starting', 'Earned', unit='rupees', direction='up') }}
+  {{ chart('ratings', 'Ratings from customers', 'Rating', 'Reviews') }}
+</div>
+<noscript><p class="empty mt-4">The charts need JavaScript.</p></noscript>
+{% endblock %}
+{% block scripts %}{{ chart_scripts() }}{% endblock %}

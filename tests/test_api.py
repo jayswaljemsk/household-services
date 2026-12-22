@@ -117,10 +117,10 @@ def test_summary_figures(world):
 
     admin = world.sign_in(world.admin()).get("/api/v1/summary").json
     assert dict(zip(*admin["requests_by_status"].values(), strict=True)) == {
-        "Requested": 1,
-        "Assigned": 0,
-        "Closed": 1,
-        "Rejected": 0,
+        "Waiting": 1,
+        "Confirmed": 0,
+        "Done": 1,
+        "Declined": 0,
         "Cancelled": 0,
     }
     assert admin["ratings"]["values"] == [0, 1, 0, 0, 0]

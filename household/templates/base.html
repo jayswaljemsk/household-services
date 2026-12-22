@@ -63,6 +63,13 @@
   </div>
 </header>
 
+{% if current_user.is_authenticated and current_user.is_admin %}
+<nav class="admin-links" aria-label="Main, for phones">
+  <div class="page tabs">
+    {% for link in main_links() %}<a href="{{ link.url }}"{% if link.is_current %} aria-current="page"{% endif %}>{{ link.label }}</a>{% endfor %}
+  </div>
+</nav>
+{% endif %}
 <main id="main" tabindex="-1">
   {% block full_width %}{% endblock %}
   <div class="page {% block page_class %}{% endblock %}">

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% from "admin/_tables.html" import customers_table with context %}
+{% from "admin/_tables.html" import customers_table, list_search with context %}
 {% block title %}Customers{% endblock %}
 {% block content %}
 <h1>Customers</h1>
-{% if customers %}{{ customers_table(customers) }}{% else %}<p class="empty mt-3">Nobody has registered yet.</p>{% endif %}
+<div class="mt-3">{{ list_search(q, 'Name, email, city or PIN code') }}</div>
+{% if customers %}{{ customers_table(customers, bookings) }}{% else %}<p class="empty">{{ 'Nobody matches “%s”.' % q if q else 'Nobody has registered yet.' }}</p>{% endif %}
 {% endblock %}

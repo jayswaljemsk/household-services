@@ -10,7 +10,7 @@ from ..access import approved_professional_required, professional_required
 from ..clock import today
 from ..extensions import db
 from ..forms import DocumentForm, ReasonForm, StartForm
-from ..models import Customer, ServiceRequest, Status
+from ..models import SLOT_STARTS, Customer, ServiceRequest, Slot, Status
 from ..services import catalogue, lifecycle, reports
 from ..web import attempt, flash_form_errors, go_back
 
@@ -34,30 +34,25 @@ def home():
             "professional/waiting.html", professional=professional, form=DocumentForm()
         )
     waiting = db.session.scalars(
-        select(ServiceRequest)
-        .where(lifecycle.open_to(professional))
-        .order_by(ServiceRequest.scheduled_date, ServiceRequest.id)
-        .limit(50)
+        select(ServiceRequest).where(lifecycle.open_to(professional)).limit(50)
     ).all()
-    # Jobs in the same postal district come first.
-    waiting.sort(key=lambda r: r.pin_code[:3] != professional.pin_code[:3])
-    active = db.session.scalars(
-        _jobs(ServiceRequest.status == Status.ASSIGNED).order_by(ServiceRequest.scheduled_date)
-    ).all()
-    closed = db.session.scalars(
-        _jobs(ServiceRequest.status == Status.CLOSED)
-        .order_by(ServiceRequest.date_of_completion.desc())
-        .limit(5)
-    ).all()
+    active = db.session.scalars(_jobs(ServiceRequest.status == Status.ASSIGNED)).all()
+    waiting, active = sorted(waiting, key=_by_time), sorted(active, key=_by_time)
     return render_template(
         "professional/home.html",
         professional=professional,
         waiting=waiting,
+        busy={(r.scheduled_date, r.slot) for r in active},
         due=[r for r in active if r.scheduled_date <= today()],
         upcoming=[r for r in active if r.scheduled_date > today()],
-        closed=closed,
+        earnings=reports.earnings(professional),
         rating=reports.rating_of(professional),
+        start_form=StartForm(),
     )
+
+
+def _by_time(job: ServiceRequest) -> tuple:
+    return job.scheduled_date, SLOT_STARTS[Slot(job.slot)], job.id
 
 
 @bp.get("/requests/<int:request_id>")
@@ -141,7 +136,7 @@ def close_request(request_id):
         lifecycle.close,
         lifecycle.get_visible(request_id, current_user),
         current_user,
-        success="The job is closed. The customer can now review and pay.",
+        success="Well done. The customer can now pay and leave a review.",
     )
     return go_back(url_for("professional.request_detail", request_id=request_id))
 
@@ -185,4 +180,10 @@ def search():
 @bp.get("/summary")
 @approved_professional_required
 def summary():
-    return render_template("summary.html", heading="Your work in numbers")
+    professional = current_user.professional
+    return render_template(
+        "professional/earnings.html",
+        earnings=reports.earnings(professional),
+        jobs_done=reports.jobs_done(professional),
+        rating=reports.rating_of(professional),
+    )

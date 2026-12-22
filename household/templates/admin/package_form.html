@@ -5,7 +5,7 @@
 {% block content %}
 <h1>{{ package.name if package else 'New package' }}</h1>
 <p class="lead-text">Part of <a href="{{ url_for('admin.edit_service', service_id=service.id) }}">{{ service.name }}</a></p>
-<form method="post" class="mt-4">
+<form method="post" class="card-box mt-4">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {{ field(form.name) }}
   {{ field(form.description) }}

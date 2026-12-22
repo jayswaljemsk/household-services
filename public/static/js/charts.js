@@ -21,7 +21,9 @@ const valueLabels = (format) => ({
     ctx.textAlign = horizontal ? "left" : "center";
     ctx.textBaseline = horizontal ? "middle" : "bottom";
     chart.getDatasetMeta(0).data.forEach((bar, index) => {
-      const text = format(chart.data.datasets[0].data[index]);
+      const value = chart.data.datasets[0].data[index];
+      if (!value && !horizontal) return; // an empty week needs no label
+      const text = format(value);
       ctx.fillText(text, bar.x + (horizontal ? 8 : 0), bar.y - (horizontal ? 0 : 6));
     });
     ctx.restore();

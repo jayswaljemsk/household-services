@@ -40,6 +40,16 @@ class Status(StrEnum):
     CANCELLED = "cancelled"
 
 
+# What people see. A booking page is more exact: see ServiceRequest.stage.
+STATUS_LABELS = {
+    Status.REQUESTED: "Waiting",
+    Status.ASSIGNED: "Confirmed",
+    Status.CLOSED: "Done",
+    Status.REJECTED: "Declined",
+    Status.CANCELLED: "Cancelled",
+}
+
+
 class Slot(StrEnum):
     MORNING = "morning"
     AFTERNOON = "afternoon"
@@ -288,11 +298,11 @@ class ServiceRequest(db.Model):
     @property
     def stage(self) -> str:
         """The status in the words people see."""
-        if self.status == Status.REQUESTED:
-            return "Needs a new time" if self.scheduled_date < today() else "Waiting"
-        if self.status == Status.ASSIGNED:
-            return "In progress" if self.started_at else "Confirmed"
-        return {"closed": "Done", "rejected": "Declined", "cancelled": "Cancelled"}[self.status]
+        if self.status == Status.REQUESTED and self.scheduled_date < today():
+            return "Needs a new time"
+        if self.status == Status.ASSIGNED and self.started_at:
+            return "In progress"
+        return STATUS_LABELS[Status(self.status)]
 
     @property
     def slot_label(self) -> str:

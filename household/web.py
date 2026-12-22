@@ -11,6 +11,7 @@ from werkzeug.exceptions import HTTPException
 from .clock import to_ist, today
 from .errors import NotFound, ServiceError
 from .extensions import db
+from .models import STATUS_LABELS
 from .navigation import main_links, tab_links
 from .seed import DEMO_LOGINS
 from .services.notifications import unread_count
@@ -118,6 +119,7 @@ def register(app: Flask) -> None:
     def shared_values():
         return {
             "today": today(),
+            "status_labels": STATUS_LABELS,
             "unread": unread_count(current_user) if current_user.is_authenticated else 0,
             "demo_mode": app.config["DEMO_MODE"],
             "demo_logins": DEMO_LOGINS,

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% from "admin/_tables.html" import services_table with context %}
+{% from "admin/_tables.html" import list_search, services_table with context %}
 {% block title %}Services{% endblock %}
 {% block content %}
 <div class="section-head"><h1>Services</h1><a class="btn btn-primary" href="{{ url_for('admin.new_service') }}">New service</a></div>
-{% if services %}{{ services_table(services) }}{% else %}<p class="empty mt-3">Add the first service so customers have something to book.</p>{% endif %}
+{{ list_search(q, 'Search by name') }}
+{% if services %}{{ services_table(services) }}{% else %}<p class="empty">{{ 'No service matches “%s”.' % q if q else 'Add the first service so customers have something to book.' }}</p>{% endif %}
 {% endblock %}

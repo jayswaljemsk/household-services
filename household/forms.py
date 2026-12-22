@@ -449,7 +449,7 @@ class ServiceForm(BaseForm):
     )
     base_price = _price("Base price (₹)")
     duration_minutes = _duration()
-    icon = SelectField("Icon", choices=[SelectChoice(*item) for item in ICONS.items()])
+    icon = SelectField("Photo and icon", choices=[SelectChoice(*item) for item in ICONS.items()])
     submit = SubmitField("Save service")
 
 

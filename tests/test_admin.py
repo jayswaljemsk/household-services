@@ -126,16 +126,23 @@ def test_packages_can_be_added_changed_and_deleted(world, admin):
         ("professionals", "ravi", "Ravi"),
         ("professionals", "plumb", "Ravi"),
         ("customers", "600036", "Asha"),
-        ("requests", "requested", "Plumbing visit"),
+        ("requests", "asha", "Plumbing visit"),
         ("services", "clean", "Home cleaning"),
     ],
 )
 def test_admin_search(world, admin, kind, text, found):
     world.professional()
     world.request(world.customer())
-    response = admin.get("/admin/search", query_string={"kind": kind, "q": text})
-    assert "1 result " in text_of(response)
-    assert found in response.text
+    assert found in admin.get(f"/admin/{kind}", query_string={"q": text}).text
+    assert found not in admin.get(f"/admin/{kind}", query_string={"q": "zzz"}).text
+
+
+def test_low_ratings_are_pointed_out(world, admin):
+    customer = world.customer()
+    for name, rating in (("ravi", 2), ("sunil", 5)):
+        job = world.closed(customer, world.professional(name))
+        lifecycle.save_review(job, customer, rating, "")
+    assert admin.get("/admin/professionals").text.count("Low rating") == 1
 
 
 def test_search_treats_wildcards_as_plain_text(world):

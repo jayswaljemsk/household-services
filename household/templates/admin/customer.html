@@ -5,14 +5,14 @@
 {% block content %}
 <h1>{{ person.full_name }}</h1>
 {% if person.user.is_blocked %}<p>{{ status('blocked') }}</p>{% endif %}
-<dl class="facts mt-4">
+<dl class="facts card-box mt-4">
   <div><dt>Email</dt><dd>{{ person.user.email }}</dd></div>
   <div><dt>Phone</dt><dd>{{ person.phone }}</dd></div>
   <div><dt>Address</dt><dd>{{ person.address }}, {{ person.city }} {{ person.pin_code }}</dd></div>
   <div><dt>Joined</dt><dd>{{ person.user.created_at|day }}</dd></div>
 </dl>
 <section class="section">
-  <h2>Requests</h2>
+  <h2>Bookings</h2>
   {% if requests %}{{ requests_table(requests) }}{% else %}<p class="empty">No bookings yet.</p>{% endif %}
 </section>
 {{ block_form(person.user, reason_form) }}

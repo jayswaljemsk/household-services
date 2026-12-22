@@ -2,11 +2,12 @@
 
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select
 
-from ..clock import to_ist, today
+from ..clock import to_ist, today, utcnow
 from ..extensions import db
 from ..models import (
+    STATUS_LABELS,
     Approval,
     Payment,
     Professional,
@@ -33,7 +34,7 @@ def _requests_by_status(scope) -> dict:
         ).all()
     )
     return {
-        "labels": [status.value.capitalize() for status in Status],
+        "labels": list(STATUS_LABELS.values()),
         "values": [found.get(status.value, 0) for status in Status],
     }
 
@@ -63,15 +64,16 @@ def _paid_by_service(scope) -> dict:
     return {"labels": [name for name, _ in rows], "values": [int(total) for _, total in rows]}
 
 
-def _requests_by_week(scope) -> dict:
+def _by_week(rows) -> dict:
+    """Add up (moment, amount) pairs for each of the last weeks."""
     this_week = today() - timedelta(days=today().weekday())
     weeks = [this_week - timedelta(weeks=n) for n in reversed(range(WEEKS_SHOWN))]
     totals = dict.fromkeys(weeks, 0)
-    for moment in db.session.scalars(select(ServiceRequest.date_of_request).where(scope)):
+    for moment, amount in rows:
         day = to_ist(moment).date()
         week = day - timedelta(days=day.weekday())
         if week in totals:
-            totals[week] += 1
+            totals[week] += amount
     return {
         "labels": [f"{week.day} {week:%b}" for week in weeks],
         "values": list(totals.values()),
@@ -86,6 +88,7 @@ def summary_for(user: User) -> dict:
         return {
             "requests_by_status": _requests_by_status(scope),
             "ratings": _ratings(Review.professional_id == user.professional.id),
+            "earned_by_week": _by_week(_payments(user.professional)),
         }
     scope = visible_to(user)
     if user.is_customer:
@@ -96,8 +99,34 @@ def summary_for(user: User) -> dict:
     return {
         "requests_by_status": _requests_by_status(scope),
         "ratings": _ratings(),
-        "requests_by_week": _requests_by_week(scope),
+        "requests_by_week": _by_week(
+            db.session.execute(select(ServiceRequest.date_of_request, literal(1)).where(scope))
+        ),
         "paid_by_service": _paid_by_service(scope),
+    }
+
+
+def _payments(professional: Professional) -> list[tuple]:
+    query = (
+        select(Payment.paid_at, Payment.amount)
+        .join(ServiceRequest, ServiceRequest.id == Payment.request_id)
+        .where(ServiceRequest.professional_id == professional.id)
+    )
+    return db.session.execute(query).all()
+
+
+def earnings(professional: Professional) -> dict:
+    paid = _payments(professional)
+    month_ago = utcnow() - timedelta(days=30)
+    done = select(func.coalesce(func.sum(ServiceRequest.price), 0)).where(
+        ServiceRequest.professional_id == professional.id,
+        ServiceRequest.status == Status.CLOSED,
+        ~ServiceRequest.payment.has(),
+    )
+    return {
+        "total": sum(amount for _, amount in paid),
+        "month": sum(amount for moment, amount in paid if moment > month_ago),
+        "unpaid": db.session.scalar(done),
     }
 
 
