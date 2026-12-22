@@ -9,6 +9,7 @@ from wtforms import (
     EmailField,
     IntegerField,
     PasswordField,
+    SelectChoice,
     SelectField,
     StringField,
     SubmitField,
@@ -26,6 +27,20 @@ from wtforms.validators import (
     ValidationError,
 )
 
+ICONS = {
+    "tools": "Tools",
+    "droplet": "Water drop",
+    "lightning": "Electricity",
+    "snow": "Snowflake",
+    "brush": "Paint brush",
+    "bucket": "Bucket",
+    "scissors": "Scissors",
+    "hammer": "Hammer",
+    "bug": "Bug",
+    "tv": "Appliance",
+    "flower": "Flower",
+    "truck": "Truck",
+}
 COMMON_PASSWORDS = {"password", "password1", "password123", "qwerty123", "12345678", "123456789"}
 
 
@@ -224,3 +239,42 @@ class PasswordForm(BaseForm):
     new = _new_password("New password")
     repeat = _repeat_password("new")
     submit = SubmitField("Change password")
+
+
+# --- Admin ------------------------------------------------------------------------------
+
+
+def _price(label):
+    return IntegerField(label, validators=[InputRequired(), NumberRange(1, 100_000)])
+
+
+def _duration():
+    return IntegerField(
+        "Time needed (minutes)", validators=[InputRequired(), NumberRange(10, 1440)]
+    )
+
+
+class ServiceForm(BaseForm):
+    name = StringField("Service name", validators=[DataRequired(), Length(2, 80)])
+    description = TextAreaField(
+        "Description", validators=[DataRequired(), Length(10, 400)], render_kw={"rows": 3}
+    )
+    base_price = _price("Base price (₹)")
+    duration_minutes = _duration()
+    icon = SelectField("Icon", choices=[SelectChoice(*item) for item in ICONS.items()])
+    submit = SubmitField("Save service")
+
+
+class PackageForm(BaseForm):
+    name = StringField("Package name", validators=[DataRequired(), Length(2, 80)])
+    description = TextAreaField(
+        "Description", validators=[DataRequired(), Length(5, 300)], render_kw={"rows": 2}
+    )
+    price = _price("Price (₹)")
+    duration_minutes = _duration()
+    submit = SubmitField("Save package")
+
+
+class ReasonForm(BaseForm):
+    reason = StringField("Reason", validators=[DataRequired(), Length(5, 300)])
+    submit = SubmitField("Confirm")

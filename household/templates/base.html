@@ -28,7 +28,13 @@
             {{ link('auth.register', 'Register') }}
             {{ link('auth.login', 'Sign in') }}
           {% else %}
-            {{ link('public.services', 'Services') }}
+            {% if current_user.is_admin %}
+              {{ link('admin.home', 'Home') }}
+              {{ link('admin.services', 'Services') }}
+              {{ link('admin.professionals', 'Professionals') }}
+            {% elif current_user.is_customer %}
+              {{ link('public.services', 'Search') }}
+            {% endif %}
             {{ link('auth.profile', 'Profile') }}
             <li class="nav-item">
               <form method="post" action="{{ url_for('auth.logout') }}">

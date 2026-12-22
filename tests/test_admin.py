@@ -1,9 +1,88 @@
 """Approvals, services and packages, search and the public catalogue."""
 
 import pytest
+from conftest import text_of
 
-from household.models import Approval
+from household.extensions import db
+from household.models import Approval, Package, Service
 from household.services import catalogue, lifecycle
+
+SERVICE = {
+    "name": "Painting",
+    "description": "Walls and ceilings, painted neatly",
+    "base_price": 800,
+    "duration_minutes": 240,
+    "icon": "brush",
+}
+
+
+@pytest.fixture
+def admin(world):
+    return world.sign_in(world.admin())
+
+
+def test_a_professional_is_approved_after_the_document_check(world, admin):
+    person = world.professional(approval=Approval.PENDING)
+    assert person.full_name in admin.get("/admin/").text
+    admin.post(f"/admin/professionals/{person.id}/approve")
+    db.session.refresh(person)
+    assert person.is_approved
+
+
+def test_no_document_means_no_approval(world, admin):
+    person = world.professional(approval=Approval.PENDING, document=False)
+    admin.post(f"/admin/professionals/{person.id}/approve")
+    db.session.refresh(person)
+    assert person.approval == Approval.PENDING
+
+
+def test_services_can_be_added_changed_and_deleted(world, admin):
+    admin.post("/admin/services/new", data=SERVICE)
+    service = db.session.query(Service).filter_by(name="Painting").one()
+    admin.post(f"/admin/services/{service.id}", data={**SERVICE, "base_price": 950})
+    db.session.refresh(service)
+    assert service.base_price == 950
+    admin.post(f"/admin/services/{service.id}/delete")
+    assert db.session.query(Service).filter_by(name="Painting").count() == 0
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"name": "plumbing"}, "already exists"),
+        ({"name": ""}, "required"),
+        ({"base_price": 0}, "between 1 and 100000"),
+        ({"base_price": "free"}, "Not a valid integer"),
+        ({"duration_minutes": 5}, "between 10 and 1440"),
+        ({"icon": "../../x"}, "Not a valid choice"),
+    ],
+)
+def test_service_form_checks_each_field(world, admin, changes, message):
+    response = admin.post("/admin/services/new", data={**SERVICE, **changes})
+    assert message in text_of(response)
+    assert db.session.query(Service).count() == 2
+
+
+def test_a_service_in_use_is_hidden_instead_of_deleted(client, world, admin):
+    request = world.request(world.customer())
+    admin.post(f"/admin/services/{world.plumbing.id}/delete")
+    assert not db.session.get(Service, world.plumbing.id).is_active
+    assert client.get(f"/services/{world.plumbing.id}").status_code == 404
+    assert world.reload(request).service.name == "Plumbing"
+    admin.post(f"/admin/services/{world.plumbing.id}/restore")
+    assert client.get(f"/services/{world.plumbing.id}").status_code == 200
+
+
+def test_packages_can_be_added_changed_and_deleted(world, admin):
+    data = {"name": "New tap", "description": "One tap fitted", "price": 300}
+    data["duration_minutes"] = 30
+    admin.post(f"/admin/services/{world.plumbing.id}/packages/new", data=data)
+    package = db.session.query(Package).filter_by(name="New tap").one()
+    admin.post(f"/admin/packages/{package.id}", data={**data, "price": 350})
+    db.session.refresh(package)
+    assert package.price == 350
+    admin.post(f"/admin/packages/{package.id}/delete")
+    assert db.session.query(Package).filter_by(name="New tap").count() == 0
 
 
 def test_search_treats_wildcards_as_plain_text(world):

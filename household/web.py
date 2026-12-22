@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from flask import Flask, render_template, request, url_for
+from flask import Flask, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
@@ -42,7 +42,32 @@ def is_local_path(target: str | None) -> bool:
 def home_url() -> str:
     if not current_user.is_authenticated:
         return url_for("public.home")
-    return url_for("auth.profile")
+    return url_for("admin.home" if current_user.is_admin else "auth.profile")
+
+
+def go_back(default: str):
+    """Return to the page the button was on."""
+    target = request.form.get("next")
+    return redirect(target if is_local_path(target) else default)
+
+
+def attempt(action, *args, success: str, **kwargs) -> bool:
+    """Run a service action and tell the user how it went. Missing records still give a 404."""
+    try:
+        action(*args, **kwargs)
+    except NotFound:
+        raise
+    except ServiceError as error:
+        flash(str(error), "danger")
+        return False
+    flash(success, "success")
+    return True
+
+
+def flash_form_errors(form) -> None:
+    for errors in form.errors.values():
+        for error in errors:
+            flash(str(error), "danger")
 
 
 def _duration(minutes: int) -> str:

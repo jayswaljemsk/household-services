@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from sqlalchemy import case, func, or_, select
 
-from ..errors import NotFound
+from ..errors import InvalidInput, NotFound
 from ..extensions import db
 from ..models import (
     Approval,
@@ -12,6 +12,7 @@ from ..models import (
     Professional,
     Review,
     Service,
+    ServiceRequest,
     User,
 )
 
@@ -98,6 +99,30 @@ def professionals_for(service_id: int | None = None, pin_code: str = "") -> list
     return _rated(db.session.execute(query.order_by(*order)))
 
 
+def all_professionals(text: str = "", approval: str = "") -> list[RatedProfessional]:
+    """For the admin: everyone, waiting for approval first."""
+    query = (
+        _rated_query()
+        .join(User, User.id == Professional.user_id)
+        .join(Service, Service.id == Professional.service_id)
+    )
+    if approval:
+        query = query.where(Professional.approval == approval)
+    if text:
+        query = query.where(
+            matches(
+                text,
+                Professional.full_name,
+                User.email,
+                Professional.city,
+                Professional.pin_code,
+                Service.name,
+            )
+        )
+    waiting_first = case((Professional.approval == Approval.PENDING, 0), else_=1)
+    return _rated(db.session.execute(query.order_by(waiting_first, Professional.full_name)))
+
+
 def get_available_professional(professional_id: int) -> RatedProfessional:
     rows = db.session.execute(
         _rated_query().where(_available(), Professional.id == professional_id)
@@ -106,3 +131,72 @@ def get_available_professional(professional_id: int) -> RatedProfessional:
     if not found:
         raise NotFound
     return found[0]
+
+
+# --- Admin changes ----------------------------------------------------------------------
+
+
+def _check_name_free(model, name: str, current, *conditions) -> None:
+    query = select(model).where(func.lower(model.name) == name.lower(), *conditions)
+    if current is not None:
+        query = query.where(model.id != current.id)
+    if db.session.scalar(query):
+        raise InvalidInput(f"“{name}” already exists. Choose another name.")
+
+
+def save_service(service: Service | None, **values) -> Service:
+    _check_name_free(Service, values["name"], service)
+    if service is None:
+        service = Service()
+        db.session.add(service)
+    for field, value in values.items():
+        setattr(service, field, value)
+    db.session.commit()
+    return service
+
+
+def save_package(service: Service, package: Package | None, **values) -> Package:
+    _check_name_free(Package, values["name"], package, Package.service_id == service.id)
+    if package is None:
+        package = Package(service=service)
+        db.session.add(package)
+    for field, value in values.items():
+        setattr(package, field, value)
+    db.session.commit()
+    return package
+
+
+def _is_used(model, column, item_id: int) -> bool:
+    return db.session.scalar(select(model.id).where(column == item_id).limit(1)) is not None
+
+
+def delete_service(service: Service) -> bool:
+    """Delete a service nobody has used. One with bookings or professionals is retired
+    instead, so past requests still make sense. Returns True if it was really deleted."""
+    used = _is_used(ServiceRequest, ServiceRequest.service_id, service.id) or _is_used(
+        Professional, Professional.service_id, service.id
+    )
+    if used:
+        service.is_active = False
+    else:
+        for package in service.packages:
+            db.session.delete(package)
+        db.session.flush()
+        db.session.delete(service)
+    db.session.commit()
+    return not used
+
+
+def delete_package(package: Package) -> bool:
+    used = _is_used(ServiceRequest, ServiceRequest.package_id, package.id)
+    if used:
+        package.is_active = False
+    else:
+        db.session.delete(package)
+    db.session.commit()
+    return not used
+
+
+def restore(item: Service | Package) -> None:
+    item.is_active = True
+    db.session.commit()

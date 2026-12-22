@@ -12,6 +12,7 @@ from ..clock import utcnow
 from ..errors import InvalidInput, ServiceError
 from ..extensions import db
 from ..models import (
+    Approval,
     Customer,
     Document,
     LoginAttempt,
@@ -126,4 +127,17 @@ def change_password(user: User, current: str, new: str) -> None:
 def update_profile(user: User, **details) -> None:
     for field, value in details.items():
         setattr(user.profile, field, value)
+    db.session.commit()
+
+
+def review_professional(professional: Professional, *, approve: bool, note: str = "") -> None:
+    if professional.approval != Approval.PENDING:
+        raise ServiceError(f"{professional.full_name} has already been reviewed.")
+    if approve and not professional.document:
+        raise ServiceError("There is no document to check yet, so this cannot be approved.")
+    if not approve and not note:
+        raise InvalidInput("Say what is wrong, so the professional can fix it.")
+    professional.approval = Approval.APPROVED if approve else Approval.REJECTED
+    professional.approval_note = note or None
+    professional.reviewed_at = utcnow()
     db.session.commit()
