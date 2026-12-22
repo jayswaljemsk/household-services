@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tabs %}
+{% from "admin/_tables.html" import professionals_table with context %}
+{% block title %}Professionals{% endblock %}
+{% block content %}
+<h1>Professionals</h1>
+{{ tabs(approval, ['pending', 'approved', 'rejected'], 'admin.professionals', 'approval') }}
+{% if rows %}{{ professionals_table(rows) }}{% else %}<p class="empty">No {{ approval }} professionals.</p>{% endif %}
+{% endblock %}

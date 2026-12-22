@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% from "admin/_tables.html" import customers_table with context %}
+{% block title %}Customers{% endblock %}
+{% block content %}
+<h1>Customers</h1>
+{% if customers %}{{ customers_table(customers) }}{% else %}<p class="empty mt-3">Nobody has registered yet.</p>{% endif %}
+{% endblock %}

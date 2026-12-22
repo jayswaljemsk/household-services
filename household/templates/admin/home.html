@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "admin/_tables.html" import professionals_table, requests_table, services_table with context %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+<dl class="figures">
+  <div><dt>Waiting for approval</dt><dd>{{ counts.waiting }}</dd></div>
+  <div><dt>Open requests</dt><dd>{{ counts.open }}</dd></div>
+  <div><dt>Approved professionals</dt><dd>{{ counts.professionals }}</dd></div>
+  <div><dt>Customers</dt><dd>{{ counts.customers }}</dd></div>
+  <div><dt>Blocked accounts</dt><dd>{{ counts.blocked }}</dd></div>
+</dl>
+<section class="section">
+  <h2>Documents to check</h2>
+  {% if waiting %}{{ professionals_table(waiting) }}{% else %}<p class="empty">Nobody is waiting. New professionals show up here when they register.</p>{% endif %}
+</section>
+<section class="section">
+  <div class="section-head"><h2>Latest requests</h2><a href="{{ url_for('admin.requests') }}">See all requests</a></div>
+  {% if recent %}{{ requests_table(recent) }}{% else %}<p class="empty">No requests yet.</p>{% endif %}
+</section>
+<section class="section">
+  <div class="section-head"><h2>Services</h2><a class="btn btn-primary" href="{{ url_for('admin.new_service') }}">New service</a></div>
+  {% if services %}{{ services_table(services) }}{% else %}<p class="empty">Add the first service so customers have something to book.</p>{% endif %}
+</section>
+{% endblock %}
