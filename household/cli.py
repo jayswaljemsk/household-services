@@ -59,6 +59,19 @@ def seed_demo(reset):
     click.echo("The password is the DEMO_PASSWORD in your .env file.")
 
 
+@click.command("prepare-deploy")
+def prepare_deploy():
+    """Run on each deployment: create tables, the admin, and demo data on an empty demo."""
+    db.create_all()
+    email, password = os.environ.get("ADMIN_EMAIL"), os.environ.get("ADMIN_PASSWORD")
+    if current_app.config["DEMO_MODE"] and not db.session.query(User).first():
+        seed.reset_demo()
+        click.echo("Demo data added.")
+    if email and password:
+        _create_admin(email, password)
+    click.echo("The database is ready.")
+
+
 def register(app: Flask) -> None:
-    for command in (init_db, create_admin, seed_demo):
+    for command in (init_db, create_admin, seed_demo, prepare_deploy):
         app.cli.add_command(command)

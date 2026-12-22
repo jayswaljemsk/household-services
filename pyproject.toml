@@ -11,6 +11,12 @@ packages = ["household"]
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
 
+[tool.vercel]
+entrypoint = "wsgi:app"
+
+[tool.vercel.scripts]
+build = "python -m flask --app wsgi prepare-deploy"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

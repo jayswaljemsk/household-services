@@ -1,0 +1,9 @@
+.git
+.github
+.env
+.env.*
+instance
+tests
+__pycache__
+.pytest_cache
+.ruff_cache

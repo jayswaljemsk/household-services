@@ -98,6 +98,12 @@ def register(app: Flask) -> None:
     )
     app.jinja_env.globals.update(home_url=home_url)
 
+    @app.url_defaults
+    def add_asset_version(endpoint, values):
+        # Fonts are left out: the style sheet refers to them by their plain address.
+        if endpoint == "static" and not values["filename"].startswith("fonts/"):
+            values.setdefault("v", app.config["ASSET_VERSION"] or None)
+
     @app.context_processor
     def shared_values():
         return {
