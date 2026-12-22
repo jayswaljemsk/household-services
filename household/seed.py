@@ -32,81 +32,94 @@ DEMO_LOGINS = {
     "Admin": "admin@demo.example",
 }
 
-# name, icon, base price, minutes, description, [(package, price, minutes, description)]
-SERVICES = [
-    (
-        "AC repair",
+# name: (icon, base price, minutes, description, first visit, what happens, always included, packages)
+SERVICES = {
+    "AC repair": (
         "snow",
         499,
         60,
         "Cooling problems, leaks and yearly servicing for split and window units.",
+        "AC check-up",
+        "Finds out why it is not cooling and fixes small faults on the spot.",
+        ["Gas pressure and cooling test", "Filter wash", "A price before any big repair"],
         [
-            ("Split AC service", 699, 60, "Filter, coil and drain cleaning with a cooling check."),
+            ("Split AC service", 699, 60, "Filter, coil and drain cleaned, then a cooling check."),
             ("Gas refill", 2499, 90, "Leak test, then a full refill of refrigerant."),
             ("AC installation", 1499, 120, "Mounting and first run of a new split unit."),
         ],
     ),
-    (
-        "Appliance repair",
+    "Appliance repair": (
         "tv",
         349,
         60,
-        "Washing machines, fridges, microwaves and geysers looked at in your home.",
+        "Washing machines, fridges, microwaves and geysers repaired in your home.",
+        "Appliance check-up",
+        "Finds the fault in one appliance and tells you what the repair costs.",
+        ["Full fault check", "A price before any repair", "Old parts shown to you"],
         [
-            (
-                "Washing machine check",
-                399,
-                60,
-                "Finds the fault and gives a price before any repair.",
-            ),
-            ("Fridge check", 399, 60, "Cooling, door seal and compressor check."),
+            ("Washing machine repair", 599, 90, "Drum, drain or spin problems. Parts are extra."),
+            ("Fridge repair", 649, 90, "Cooling, door seal and compressor. Parts are extra."),
         ],
     ),
-    (
-        "Carpentry",
+    "Carpentry": (
         "hammer",
         399,
         90,
         "Doors, hinges, shelves and furniture, fixed or assembled.",
+        "Carpenter for 90 minutes",
+        "Small jobs from your list: a loose hinge, a shelf, a sticking drawer.",
+        ["Common screws and hinges", "Drill and tools", "Sawdust cleared away"],
         [
             ("Furniture assembly", 599, 90, "One bed, wardrobe or desk put together."),
-            ("Door and lock repair", 449, 60, "Stuck doors, loose hinges and new locks."),
+            ("Door lock change", 449, 60, "Old lock out, new lock in. The lock itself is extra."),
         ],
     ),
-    (
-        "Electrical work",
+    "Electrical work": (
         "lightning",
         299,
         45,
         "Switches, fans, lights and tripping circuits, handled safely.",
+        "Electrician visit",
+        "One problem found and fixed, such as a dead socket or a tripping switch.",
+        ["Power switched off safely first", "Every repaired point tested", "Common fuses and wire"],
         [
             ("Fan installation", 349, 45, "One ceiling or wall fan fitted and tested."),
-            ("Switchboard repair", 299, 45, "Loose, sparking or dead points replaced."),
+            ("Switchboard repair", 399, 60, "Loose, sparking or dead points replaced."),
             ("Home safety check", 799, 90, "Earthing, load and wiring checked in every room."),
         ],
     ),
-    (
-        "Gardening",
+    "Gardening": (
         "flower",
         349,
         90,
         "Balcony and terrace plants potted, pruned and kept alive.",
+        "Gardener for 90 minutes",
+        "Watering, pruning and advice on the plants you already have.",
+        ["Hand tools", "Plant food for up to 10 pots", "Cuttings taken away"],
         [
             ("Balcony tidy-up", 449, 90, "Pruning, weeding and fresh soil for up to 20 pots."),
+            (
+                "New balcony garden",
+                1899,
+                180,
+                "Ten plants chosen, potted and arranged for your light.",
+            ),
         ],
     ),
-    (
-        "Home cleaning",
+    "Home cleaning": (
         "bucket",
         599,
         180,
         "A thorough clean of the whole home, with supplies included.",
+        "Three-hour clean",
+        "Floors, dusting, kitchen top and one bathroom.",
+        ["All cleaning supplies", "Vacuum cleaner", "Rubbish taken out"],
         [
             (
                 "Kitchen deep clean",
                 1199,
                 180,
-                "Degreasing of the hob, chimney, tiles and cabinets.",
+                "Grease removed from the hob, chimney, tiles and cabinets.",
             ),
             ("Bathroom deep clean", 549, 60, "Scale and stains removed from one bathroom."),
             (
@@ -118,72 +131,84 @@ SERVICES = [
             ("Sofa shampoo", 799, 90, "Up to five seats, washed and vacuumed."),
         ],
     ),
-    (
-        "Moving help",
+    "Moving help": (
         "truck",
         899,
         180,
         "Packing, lifting and loading for a move within the city.",
+        "Two helpers for 3 hours",
+        "Lifting and loading, up or down the stairs. You bring the vehicle.",
+        ["Ropes and blankets", "Furniture taken apart if needed", "Two people"],
         [
-            ("One room", 1499, 180, "Two helpers and packing material for a single room."),
+            ("One-room move", 2499, 240, "Two helpers, a small van and packing for one room."),
         ],
     ),
-    (
-        "Painting",
+    "Painting": (
         "brush",
         799,
         240,
         "Walls repaired, primed and painted, with floors covered first.",
+        "Touch-up visit",
+        "Scuffs, small cracks and nail holes filled and painted over.",
+        ["Floors and furniture covered", "Filler and sandpaper", "Brushes and rollers"],
         [
             ("One wall", 1299, 240, "A feature wall in a colour you choose."),
-            ("Damp patch repair", 999, 180, "Scraping, sealing and repainting a damp area."),
+            ("Damp patch repair", 999, 180, "Scraped, sealed and repainted."),
         ],
     ),
-    (
-        "Pest control",
+    "Pest control": (
         "bug",
         699,
         60,
-        "Treatments that are safe once dry for children and pets.",
+        "Treatments that are safe for children and pets once dry.",
+        "General spray",
+        "One treatment for ants, spiders and silverfish in the whole home.",
+        ["Low-smell products", "A list of rooms to keep closed", "Free repeat within 15 days"],
         [
             ("Cockroach treatment", 899, 60, "Gel treatment for the kitchen and bathrooms."),
             ("Termite treatment", 2799, 180, "Drilling and sealing along affected walls."),
         ],
     ),
-    (
-        "Plumbing",
+    "Plumbing": (
         "droplet",
         249,
         45,
         "Leaks, blocked drains, taps and tanks.",
+        "Plumber visit",
+        "One leak or fault found and fixed. Bigger work gets a price first.",
+        ["Washers, tape and sealant", "Water pressure check", "Floor wiped dry afterwards"],
         [
             ("Tap replacement", 299, 30, "One tap or mixer swapped. The tap itself is extra."),
             ("Blocked drain", 449, 60, "Kitchen or bathroom drain cleared."),
             ("Water tank cleaning", 999, 120, "Up to 1,000 litres, scrubbed and disinfected."),
         ],
     ),
-    (
-        "Salon at home",
+    "Salon at home": (
         "scissors",
         399,
-        60,
+        45,
         "Haircuts and grooming without leaving the house.",
+        "Haircut",
+        "Wash, cut and dry for one person.",
+        ["Fresh towels and cape", "Sterilised tools", "Hair swept up"],
         [
-            ("Haircut", 399, 45, "Wash, cut and dry."),
-            ("Pedicure and manicure", 899, 75, "Hands and feet, with sterilised tools."),
+            ("Haircut and beard trim", 549, 60, "Wash, cut, beard shaped and dried."),
+            ("Pedicure and manicure", 899, 75, "Hands and feet, with polish if you like."),
         ],
     ),
-    (
-        "Water purifier service",
+    "Water purifier service": (
         "tools",
         299,
         45,
         "Filter changes and checks for RO and UV purifiers.",
+        "Purifier check-up",
+        "Water tested, filters rinsed and leaks stopped.",
+        ["Water tested in front of you", "Filter housing cleaned", "Works with every major brand"],
         [
             ("Filter change", 1299, 60, "New filter set, with water tested before and after."),
         ],
     ),
-]
+}
 
 AREAS = {
     "Chennai": [
@@ -199,114 +224,201 @@ AREAS = {
     "Pune": [("Hillside Path", "411004"), ("Station Approach", "411001"), ("Garden Row", "411038")],
 }
 
-# name, service, city, years, description
-PROFESSIONALS = [
-    (
-        "Ravi Menon",
-        "Plumbing",
-        "Chennai",
-        11,
-        "Leaks and low pressure are what I do most. I bring common parts, so most jobs finish in one visit.",
-    ),
-    (
-        "Farida Sheikh",
-        "Home cleaning",
-        "Chennai",
-        6,
-        "I run a team of two. We bring our own supplies and leave the kitchen ready to cook in.",
-    ),
-    (
-        "Suresh Pillai",
-        "AC repair",
-        "Chennai",
-        14,
-        "Trained on inverter units. I show you the fault before I quote for any repair.",
-    ),
-    (
-        "Lakshmi Anand",
-        "Salon at home",
-        "Chennai",
-        8,
-        "Haircuts for all ages, including children who hate haircuts.",
-    ),
-    (
-        "Joseph Kurian",
-        "Electrical work",
-        "Chennai",
-        17,
-        "Licensed electrician. I test every point I touch and explain what I changed.",
-    ),
-    (
-        "Nadeem Akhtar",
-        "Carpentry",
-        "Bengaluru",
-        9,
-        "Flat-pack furniture, wardrobes and doors that will not close.",
-    ),
-    (
-        "Kavya Shetty",
-        "Home cleaning",
-        "Bengaluru",
-        4,
-        "Careful with wooden floors and stone counters. Pets are no problem.",
-    ),
-    (
-        "Prakash Gowda",
-        "Plumbing",
-        "Bengaluru",
-        7,
-        "Blocked drains, tanks and pumps. I clean up before I leave.",
-    ),
-    (
-        "Anita Rao",
-        "Gardening",
-        "Bengaluru",
-        5,
-        "I help balcony gardens survive the summer. Happy to teach you as I go.",
-    ),
-    (
-        "Deepak Joshi",
-        "Painting",
-        "Pune",
-        12,
-        "Neat edges and covered floors. I start with a small test patch of your colour.",
-    ),
-    (
-        "Sameer Kulkarni",
-        "Appliance repair",
-        "Pune",
-        10,
-        "Washing machines and fridges of every common make.",
-    ),
-    (
-        "Meena Patil",
-        "Pest control",
-        "Pune",
-        6,
-        "Low-smell treatments. I tell you exactly which rooms to keep closed, and for how long.",
-    ),
-    (
-        "Vikram Deshmukh",
-        "Electrical work",
-        "Pune",
-        3,
-        "Fans, lights and switchboards. Evening visits are fine.",
-    ),
-    (
-        "Imran Qureshi",
-        "Moving help",
-        "Bengaluru",
-        8,
-        "Two helpers and a small van. Everything is wrapped before it is lifted.",
-    ),
-    (
-        "Gita Subramanian",
-        "Water purifier service",
-        "Chennai",
-        5,
-        "RO and UV purifiers. I test the water in front of you.",
-    ),
-]
+# service: [(name, city, years, description)]
+PROFESSIONALS = {
+    "Plumbing": [
+        (
+            "Ravi Menon",
+            "Chennai",
+            11,
+            "Leaks and low pressure are what I do most. I bring common parts, so most jobs finish in one visit.",
+        ),
+        (
+            "Selvam Raj",
+            "Chennai",
+            6,
+            "Bathrooms, tanks and motors. I explain the problem before I open anything.",
+        ),
+        (
+            "Prakash Gowda",
+            "Bengaluru",
+            7,
+            "Blocked drains, tanks and pumps. I clean up before I leave.",
+        ),
+        ("Nitin Pawar", "Pune", 9, "Old buildings with old pipes are my speciality."),
+    ],
+    "Home cleaning": [
+        (
+            "Farida Sheikh",
+            "Chennai",
+            6,
+            "I run a team of two. We bring our own supplies and leave the kitchen ready to cook in.",
+        ),
+        (
+            "Mary Fernandes",
+            "Chennai",
+            9,
+            "Slow and thorough. Tell me what bothers you most and I start there.",
+        ),
+        (
+            "Kavya Shetty",
+            "Bengaluru",
+            4,
+            "Careful with wooden floors and stone counters. Pets are no problem.",
+        ),
+        (
+            "Rekha Jadhav",
+            "Pune",
+            8,
+            "Kitchens are my favourite. I like seeing old tiles shine again.",
+        ),
+    ],
+    "AC repair": [
+        (
+            "Suresh Pillai",
+            "Chennai",
+            14,
+            "Trained on inverter units. I show you the fault before I quote for any repair.",
+        ),
+        (
+            "Abdul Rahman",
+            "Bengaluru",
+            5,
+            "Service and gas refills for split units. I wear shoe covers indoors.",
+        ),
+        ("Yogesh Shinde", "Pune", 10, "Window and split units of every age."),
+    ],
+    "Salon at home": [
+        (
+            "Lakshmi Anand",
+            "Chennai",
+            8,
+            "Haircuts for all ages, including children who hate haircuts.",
+        ),
+        (
+            "Pooja Hegde",
+            "Bengaluru",
+            5,
+            "Short cuts and beard trims. I bring everything, even the mirror.",
+        ),
+        ("Sneha Kale", "Pune", 7, "Relaxed haircuts and nail care. No hurry, no upselling."),
+    ],
+    "Electrical work": [
+        (
+            "Joseph Kurian",
+            "Chennai",
+            17,
+            "Licensed electrician. I test every point I touch and explain what I changed.",
+        ),
+        (
+            "Manjunath Reddy",
+            "Bengaluru",
+            12,
+            "Wiring faults others could not find. I enjoy the puzzle.",
+        ),
+        ("Vikram Deshmukh", "Pune", 3, "Fans, lights and switchboards. Evening visits are fine."),
+    ],
+    "Carpentry": [
+        (
+            "Ganesh Kumar",
+            "Chennai",
+            13,
+            "Doors that stick in the monsoon, wardrobes, and shelves that stay level.",
+        ),
+        (
+            "Nadeem Akhtar",
+            "Bengaluru",
+            9,
+            "Flat-pack furniture, wardrobes and doors that will not close.",
+        ),
+        ("Amol Sutar", "Pune", 15, "Third-generation carpenter. Repairs before replacements."),
+    ],
+    "Gardening": [
+        (
+            "Bhavani Rajan",
+            "Chennai",
+            6,
+            "Terrace gardens that survive the heat. I pick plants that suit your sun.",
+        ),
+        (
+            "Anita Rao",
+            "Bengaluru",
+            5,
+            "I help balcony gardens through the summer. Happy to teach you as I go.",
+        ),
+        ("Kiran More", "Pune", 4, "Herbs, flowers and vegetables in small spaces."),
+    ],
+    "Painting": [
+        ("Murugan Velu", "Chennai", 16, "Damp walls near the sea are what I know best."),
+        (
+            "Srinivas Naik",
+            "Bengaluru",
+            8,
+            "Straight lines, two full coats, and no drips on your floor.",
+        ),
+        (
+            "Deepak Joshi",
+            "Pune",
+            12,
+            "Neat edges and covered floors. I start with a small test patch of your colour.",
+        ),
+    ],
+    "Appliance repair": [
+        (
+            "Karthik Subbu",
+            "Chennai",
+            7,
+            "Washing machines and microwaves. Most repairs are done the same day.",
+        ),
+        ("Ramesh Babu", "Bengaluru", 11, "Fridges, geysers and washing machines."),
+        ("Sameer Kulkarni", "Pune", 10, "Washing machines and fridges of every common make."),
+    ],
+    "Pest control": [
+        ("Dinesh Mohan", "Chennai", 9, "I find where they come in, so they do not come back."),
+        ("Shilpa Nair", "Bengaluru", 5, "Treatments planned around children, pets and allergies."),
+        (
+            "Meena Patil",
+            "Pune",
+            6,
+            "Low-smell treatments. I tell you exactly which rooms to keep closed, and for how long.",
+        ),
+    ],
+    "Moving help": [
+        (
+            "Anwar Basha",
+            "Chennai",
+            10,
+            "Two strong helpers and plenty of blankets. Nothing gets dragged.",
+        ),
+        (
+            "Imran Qureshi",
+            "Bengaluru",
+            8,
+            "Two helpers and a small van. Everything is wrapped before it is lifted.",
+        ),
+        (
+            "Santosh Gaikwad",
+            "Pune",
+            6,
+            "Narrow stairs and heavy cupboards are a normal day for us.",
+        ),
+    ],
+    "Water purifier service": [
+        (
+            "Gita Subramanian",
+            "Chennai",
+            5,
+            "RO and UV purifiers. I test the water in front of you.",
+        ),
+        ("Naveen Prasad", "Bengaluru", 4, "Filter changes and leaks for all major brands."),
+        (
+            "Ashwini Joglekar",
+            "Pune",
+            6,
+            "I note down your filter date, so you know when the next one is due.",
+        ),
+    ],
+}
 
 # name, service, city, years, description, approval, note
 UNAPPROVED = [
@@ -357,6 +469,8 @@ CUSTOMERS = [
     ("Rohan Desai", "Pune"),
     ("Divya Krishnan", "Bengaluru"),
     ("Harish Iyer", "Chennai"),
+    ("Tara Bose", "Bengaluru"),
+    ("Kabir Malhotra", "Pune"),
 ]
 
 NOTES = [
@@ -441,13 +555,17 @@ class _Seeder:
 
     def services(self) -> dict[str, Service]:
         found = {}
-        for name, icon, price, minutes, description, packages in SERVICES:
+        for name, row in SERVICES.items():
+            icon, price, minutes, description, visit, happens, includes, packages = row
             service = Service(
                 name=name,
                 icon=icon,
                 base_price=price,
                 duration_minutes=minutes,
                 description=description,
+                visit_name=visit,
+                visit_description=happens,
+                includes="\n".join(includes),
             )
             service.packages = [
                 Package(name=n, price=p, duration_minutes=m, description=d)
@@ -468,6 +586,9 @@ class _Seeder:
             full_name=name,
             experience_years=years,
             description=description,
+            working_days="1111111"
+            if email
+            else self.random.choice(["1111110", "1111111", "1111100"]),
             approval=approval,
             approval_note=note,
             reviewed_at=None if approval == Approval.PENDING else utcnow() - timedelta(days=60),
@@ -488,7 +609,18 @@ class _Seeder:
             **self.contact(city),
         )
 
-    def request(self, customer, service, status, *, professional=None, requested, visit, paid=True):
+    def request(
+        self,
+        customer,
+        service,
+        status,
+        *,
+        professional=None,
+        requested,
+        visit,
+        slot=None,
+        paid=True,
+    ):
         """`requested` and `visit` are days from today; negative numbers are in the past."""
         package = self.random.choice([None, *service.packages])
         at = datetime.combine(
@@ -502,7 +634,7 @@ class _Seeder:
             professional=professional,
             status=status,
             scheduled_date=today() + timedelta(days=visit),
-            slot=self.random.choice(list(Slot)),
+            slot=slot or self.random.choice(list(Slot)),
             address=customer.address,
             city=customer.city,
             pin_code=customer.pin_code,
@@ -583,9 +715,14 @@ def reset_demo() -> None:
     services = seeder.services()
     seeder.user(DEMO_LOGINS["Admin"], Role.ADMIN, 240)
 
+    rows = [
+        (name, service, *rest)
+        for service, people in PROFESSIONALS.items()
+        for name, *rest in people
+    ]
     professionals = [
         seeder.professional(row, services, DEMO_LOGINS["Professional"] if n == 0 else None)
-        for n, row in enumerate(PROFESSIONALS)
+        for n, row in enumerate(rows)
     ]
     for *row, approval, note in UNAPPROVED:
         db.session.add(seeder.professional(row, services, approval=approval, note=note))
@@ -602,12 +739,13 @@ def reset_demo() -> None:
 
 def _add_requests(seeder, services, professionals, customers) -> None:
     pick = seeder.random
+    person = {p.full_name: p for p in [*professionals, *customers]}
 
     # Eight weeks of finished work across the platform.
-    for number in range(34):
+    for number in range(100):
         professional = professionals[number % len(professionals)]
         nearby = [c for c in customers if c.city == professional.city]
-        requested = -54 + number * 3 // 2
+        requested = -56 + number // 2
         seeder.request(
             pick.choice(nearby),
             professional.service,
@@ -617,45 +755,88 @@ def _add_requests(seeder, services, professionals, customers) -> None:
             visit=requested + pick.randint(1, 3),
         )
 
+    def add(customer, service, status, professional=None, **when):
+        seeder.request(
+            person[customer],
+            services[service],
+            status,
+            professional=person[professional] if professional else None,
+            **when,
+        )
+
     # What the three demo accounts see when they sign in.
-    priya, aditya, neha, thomas, sana, rohan, divya, harish = customers
-    ravi, farida, suresh, lakshmi, joseph, nadeem = professionals[:6]
-    add = seeder.request
+    evening, afternoon, morning = Slot.EVENING, Slot.AFTERNOON, Slot.MORNING
     add(
-        priya,
-        services["Home cleaning"],
+        "Priya Raman",
+        "Home cleaning",
         Status.CLOSED,
-        professional=farida,
+        "Farida Sheikh",
         requested=-5,
         visit=-2,
         paid=False,
     )
-    add(priya, services["Plumbing"], Status.ASSIGNED, professional=ravi, requested=-1, visit=0)
     add(
-        priya,
-        services["Salon at home"],
-        Status.REJECTED,
-        professional=lakshmi,
+        "Priya Raman",
+        "Plumbing",
+        Status.ASSIGNED,
+        "Ravi Menon",
+        requested=-1,
+        visit=0,
+        slot=evening,
+    )
+    add("Priya Raman", "Salon at home", Status.REJECTED, "Lakshmi Anand", requested=-2, visit=2)
+    add("Priya Raman", "AC repair", Status.REQUESTED, requested=0, visit=4)
+    add("Priya Raman", "Painting", Status.CANCELLED, requested=-12, visit=-8)
+    add(
+        "Aditya Sen",
+        "Plumbing",
+        Status.ASSIGNED,
+        "Ravi Menon",
+        requested=-2,
+        visit=0,
+        slot=afternoon,
+    )
+    add(
+        "Harish Iyer",
+        "Plumbing",
+        Status.ASSIGNED,
+        "Ravi Menon",
         requested=-2,
         visit=2,
+        slot=morning,
     )
-    add(priya, services["AC repair"], Status.REQUESTED, requested=0, visit=4)
-    add(priya, services["Painting"], Status.CANCELLED, requested=-12, visit=-8)
-    add(aditya, services["Plumbing"], Status.ASSIGNED, professional=ravi, requested=-2, visit=2)
-    add(thomas, services["Plumbing"], Status.REQUESTED, professional=ravi, requested=0, visit=1)
-    add(harish, services["Plumbing"], Status.REQUESTED, requested=0, visit=3)
-    add(neha, services["Plumbing"], Status.REQUESTED, requested=-1, visit=5)
-
-    add(neha, services["Carpentry"], Status.ASSIGNED, professional=nadeem, requested=-3, visit=1)
-    add(aditya, services["AC repair"], Status.ASSIGNED, professional=suresh, requested=-1, visit=1)
     add(
-        thomas,
-        services["Electrical work"],
-        Status.REJECTED,
-        professional=joseph,
-        requested=-6,
-        visit=-3,
+        "Thomas Varghese",
+        "Plumbing",
+        Status.REQUESTED,
+        "Ravi Menon",
+        requested=0,
+        visit=1,
+        slot=morning,
     )
-    add(sana, services["Pest control"], Status.REQUESTED, requested=-1, visit=2)
-    add(rohan, services["Appliance repair"], Status.CANCELLED, requested=-20, visit=-17)
-    add(divya, services["Gardening"], Status.REQUESTED, requested=0, visit=6)
+    add("Harish Iyer", "Plumbing", Status.REQUESTED, requested=0, visit=3, slot=afternoon)
+    add("Aditya Sen", "Plumbing", Status.REQUESTED, requested=0, visit=5, slot=evening)
+
+    add("Neha Kapoor", "Plumbing", Status.REQUESTED, requested=-1, visit=5)
+    add("Neha Kapoor", "Carpentry", Status.ASSIGNED, "Nadeem Akhtar", requested=-3, visit=1)
+    add("Aditya Sen", "AC repair", Status.ASSIGNED, "Suresh Pillai", requested=-1, visit=1)
+    add(
+        "Thomas Varghese",
+        "Electrical work",
+        Status.REJECTED,
+        "Joseph Kurian",
+        requested=-6,
+        visit=2,
+    )
+    add("Sana Mirza", "Pest control", Status.REQUESTED, requested=-1, visit=2)
+    add("Rohan Desai", "Appliance repair", Status.CANCELLED, requested=-20, visit=-17)
+    add("Divya Krishnan", "Gardening", Status.REQUESTED, requested=0, visit=6)
+    add("Tara Bose", "Home cleaning", Status.ASSIGNED, "Kavya Shetty", requested=-2, visit=1)
+    add(
+        "Kabir Malhotra",
+        "Electrical work",
+        Status.ASSIGNED,
+        "Vikram Deshmukh",
+        requested=-1,
+        visit=2,
+    )

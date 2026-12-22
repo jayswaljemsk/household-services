@@ -61,12 +61,16 @@ def seed_demo(reset):
 
 @click.command("prepare-deploy")
 def prepare_deploy():
-    """Run on each deployment: create tables, the admin, and demo data on an empty demo."""
-    db.create_all()
+    """Run on each deployment: create tables and the admin. A demo starts again from scratch,
+    so its tables always match the code."""
     email, password = os.environ.get("ADMIN_EMAIL"), os.environ.get("ADMIN_PASSWORD")
-    if current_app.config["DEMO_MODE"] and not db.session.query(User).first():
+    if current_app.config["DEMO_MODE"]:
+        db.drop_all()
+        db.create_all()
         seed.reset_demo()
         click.echo("Demo data added.")
+    else:
+        db.create_all()
     if email and password:
         _create_admin(email, password)
     click.echo("The database is ready.")
