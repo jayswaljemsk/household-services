@@ -1,3 +1,16 @@
+[project]
+name = "household-services"
+version = "1.0.0"
+description = "Book trusted professionals for work around the home"
+requires-python = ">=3.12"
+dynamic = ["dependencies"]
+
+[tool.setuptools]
+packages = ["household"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
 [tool.vercel]
 entrypoint = "wsgi:app"
 
