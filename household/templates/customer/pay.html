@@ -1,29 +1,28 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, field %}
-{% block title %}Pay for request {{ req.id }}{% endblock %}
-{% block page_class %}page-narrow{% endblock %}
+{% from "_macros.html" import field, icon %}
+{% from "_job.html" import price_card %}
+{% block title %}Pay {{ req.price|rupees }}{% endblock %}
 {% block content %}
+<a class="back-link" href="{{ url_for('customer.request_detail', request_id=req.id) }}">{{ icon('chevron-left') }}Back to the booking</a>
 <h1>Pay {{ req.price|rupees }}</h1>
-<p class="lead-text">{{ req.title }}, done by {{ req.professional.full_name }} on {{ req.date_of_completion|day }}.</p>
-<div class="message message-warning mt-3">{{ icon('exclamation-triangle') }}<span><strong>This is a pretend payment.</strong> No money moves, and real cards are refused. Use one of these test cards with any future expiry and any 3 digits.</span></div>
-<table class="data-table stacks mb-4">
-  <thead><tr><th scope="col">Test card</th><th scope="col">What happens</th></tr></thead>
-  <tbody>
-    <tr><td class="row-title number">4242 4242 4242 4242</td><td data-label="What happens">The payment works</td></tr>
-    <tr><td class="row-title number">4000 0000 0000 0002</td><td data-label="What happens">The card is declined</td></tr>
-  </tbody>
-</table>
-<form method="post">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {{ field(form.card_name) }}
-  {{ field(form.card_number) }}
-  <div class="row">
-    <div class="col-6">{{ field(form.expiry) }}</div>
-    <div class="col-6">{{ field(form.cvv) }}</div>
-  </div>
-  <div class="actions">
-    <button type="submit" class="btn btn-primary">Pay {{ req.price|rupees }}</button>
-    <a class="btn btn-quiet" href="{{ url_for('customer.request_detail', request_id=req.id) }}">Go back</a>
-  </div>
-</form>
+<div class="split mt-4">
+  <form method="post" class="card-box">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="message message-warning">{{ icon('info-circle') }}<span><strong>This is a pretend payment.</strong> No money moves, and real cards are refused. Use 4242 4242 4242 4242 to pay, or 4000 0000 0000 0002 to see a declined card.</span></div>
+    {{ field(form.card_name) }}
+    {{ field(form.card_number) }}
+    <div class="row">
+      <div class="col-6">{{ field(form.expiry) }}</div>
+      <div class="col-6">{{ field(form.cvv) }}</div>
+    </div>
+    <button type="submit" class="btn btn-primary w-100">Pay {{ req.price|rupees }}</button>
+  </form>
+  <aside class="stack">
+    <section class="card-box">
+      <h2>What you are paying for</h2>
+      <p class="mb-0"><strong>{{ req.title }}</strong><br>Done by {{ req.professional.full_name }} on {{ req.date_of_completion|day }}</p>
+    </section>
+    {{ price_card(req) }}
+  </aside>
+</div>
 {% endblock %}

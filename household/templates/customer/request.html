@@ -1,65 +1,84 @@
 {% extends "base.html" %}
-{% from "_macros.html" import action, field, errors, stars %}
-{% from "_job.html" import job_sheet, history with context %}
+{% from "_macros.html" import action, errors, field, icon, stars %}
+{% from "_job.html" import history, job_sheet, person_card, price_card with context %}
 {% block title %}{{ req.title }}{% endblock %}
+{% set first = req.professional.full_name.split(' ')[0] if req.professional else '' %}
+{% macro close(style) %}{{ action(url_for('customer.close_request', request_id=req.id), 'The work is done', style, confirm='Is the work finished? You can pay and leave a review next.', yes='Yes, it is done') }}{% endmacro %}
 {% block content %}
-{% call job_sheet(req, show_contact, show_address=true) %}
-  {% if req.status in ['requested', 'assigned', 'rejected'] or (req.status == 'closed' and not req.payment) %}
-  <footer class="job-foot">
-    {% if req.status == 'requested' %}
-      <p>{% if req.professional %}Waiting for {{ req.professional.full_name }} to answer.{% else %}Waiting for a professional to accept.{% endif %}{% if req.scheduled_date < today %} The date has passed, so pick a new one.{% endif %}</p>
-    {% elif req.status == 'assigned' %}
-      {% if req.started_at %}
-      <p>{{ req.professional.full_name }} started at {{ req.started_at|moment }}. Close the job when the work is finished, then you can pay and leave a review.</p>
-      {% else %}
-      <p>Give this code to {{ req.professional.full_name }} at your door, not before: <strong class="start-code">{{ req.start_code }}</strong></p>
-      {% endif %}
-    {% elif req.status == 'rejected' %}
-      <p>{{ req.professional.full_name }} cannot take this job. You can offer it to every {{ req.service.name }} professional instead.</p>
-    {% else %}
-      <p>The job is done. {{ req.price|rupees }} is still to be paid.</p>
-    {% endif %}
-    <div class="actions">
-      {% if req.status == 'requested' %}
-        <a class="btn btn-primary" href="{{ url_for('customer.edit_request', request_id=req.id) }}">Change details</a>
-      {% elif req.status == 'assigned' %}
-        {% if req.started_at or req.scheduled_date <= today %}
-        {{ action(url_for('customer.close_request', request_id=req.id), 'Close job', 'btn-primary', confirm='Close this job? Only do this when the work is finished.', yes='Yes, close it') }}
-        {% endif %}
-        {% if not req.started_at %}
-        <a class="btn btn-quiet" href="{{ url_for('customer.reschedule_request', request_id=req.id) }}">Move the visit</a>
-        {% endif %}
-      {% elif req.status == 'rejected' %}
-        {{ action(url_for('customer.reopen_request', request_id=req.id), 'Offer it to everyone', 'btn-primary') }}
-      {% else %}
-        <a class="btn btn-primary" href="{{ url_for('customer.pay', request_id=req.id) }}">Pay {{ req.price|rupees }}</a>
-      {% endif %}
-      {% if req.status in ['requested', 'assigned'] and not req.started_at %}
-        {{ action(url_for('customer.cancel_request', request_id=req.id), 'Cancel request', 'btn-quiet btn-danger-quiet', confirm='Cancel this request? You would have to book again.', yes='Yes, cancel it') }}
-      {% endif %}
-    </div>
-  </footer>
-  {% endif %}
-{% endcall %}
-
-{% if review_form %}
-<section class="section" id="review">
-  <h2>{{ 'Your review' if req.review else 'How did it go?' }}</h2>
-  <form method="post" action="{{ url_for('customer.review_request', request_id=req.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <fieldset class="field">
-      <legend>Rating</legend>
-      <div class="rating-choices">
-        {% for option in review_form.rating %}
-        <label for="{{ option.id }}">{{ option(required=true) }}{{ option.label.text }}</label>
-        {% endfor %}
-      </div>
-      {{ errors(review_form.rating) }}
-    </fieldset>
-    {{ field(review_form.remarks) }}
-    <button type="submit" class="btn btn-quiet">{{ 'Update review' if req.review else 'Save review' }}</button>
-  </form>
+<a class="back-link" href="{{ url_for('customer.bookings') }}">{{ icon('chevron-left') }}Your bookings</a>
+{% if just_sent and req.status == 'requested' %}
+<section class="sent">
+  {{ icon('check-circle') }}
+  <div>
+    <h2>Your request is sent</h2>
+    <p>{% if first %}{{ first }} will answer soon.{% else %}We have told everyone near you who does this work.{% endif %} You will get a notification when someone accepts, with a code for the door.</p>
+  </div>
 </section>
 {% endif %}
-{{ history(req) }}
+<div class="split">
+  <div>
+    {% call job_sheet(req, show_address=true) %}
+    {% if req.status != 'cancelled' and not (req.status == 'closed' and req.payment) %}
+    <div class="job-foot">
+      {% if req.status == 'requested' %}
+        <p>{% if req.scheduled_date < today %}Nobody took this in time. Pick a new day to try again.{% elif first %}Waiting for {{ first }} to answer.{% else %}Waiting for someone near you to accept.{% endif %}</p>
+        <div class="actions">
+          <a class="btn {{ 'btn-primary' if req.scheduled_date < today else 'btn-quiet' }}" href="{{ url_for('customer.edit_request', request_id=req.id) }}">Change details</a>
+          {{ action(url_for('customer.cancel_request', request_id=req.id), 'Cancel request', 'btn-quiet btn-danger-quiet', confirm='Cancel this request? You would have to book again.', yes='Yes, cancel it') }}
+        </div>
+      {% elif req.status == 'assigned' and not req.started_at %}
+        <div class="code-box">
+          <div><strong>Your code for the door</strong><br>Read it out when {{ first }} arrives, not before.</div>
+          <strong class="start-code">{{ req.start_code }}</strong>
+        </div>
+        <div class="actions mt-3">
+          <a class="btn btn-quiet" href="{{ url_for('customer.reschedule_request', request_id=req.id) }}">Move the visit</a>
+          {{ action(url_for('customer.cancel_request', request_id=req.id), 'Cancel visit', 'btn-quiet btn-danger-quiet', confirm='Cancel this visit? You would have to book again.', yes='Yes, cancel it') }}
+          {% if visit_began %}{{ close('btn-quiet') }}{% endif %}
+        </div>
+      {% elif req.status == 'assigned' %}
+        <p>{{ first }} started at {{ req.started_at|moment }}.</p>
+        {{ close('btn-primary') }}
+      {% elif req.status == 'rejected' %}
+        <p>{{ first }} cannot take this one. You can offer it to everyone near you who does this work.</p>
+        <div class="actions">
+          {{ action(url_for('customer.reopen_request', request_id=req.id), 'Offer it to everyone', 'btn-primary') }}
+        </div>
+      {% else %}
+        <p>The work is done. {{ req.price|rupees }} is still to be paid.</p>
+        <a class="btn btn-primary" href="{{ url_for('customer.pay', request_id=req.id) }}">Pay {{ req.price|rupees }}</a>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% endcall %}
+
+    {% if review_form %}
+    <section class="card-box mt-3" id="review">
+      <h2>{{ 'Your review' if req.review else 'How did it go?' }}</h2>
+      <form method="post" action="{{ url_for('customer.review_request', request_id=req.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <fieldset class="field">
+          <legend class="visually-hidden">Rating</legend>
+          <div class="rating-choices">
+            {% for option in review_form.rating %}
+            <label for="{{ option.id }}">{{ option(required=true) }}{{ option.label.text }}</label>
+            {% endfor %}
+          </div>
+          {{ errors(review_form.rating) }}
+        </fieldset>
+        {{ field(review_form.remarks) }}
+        <button type="submit" class="btn btn-quiet">{{ 'Update review' if req.review else 'Save review' }}</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="stack">
+    {% if req.professional %}
+    {{ person_card('Your professional', req.professional, show_contact, url_for('public.professional', professional_id=req.professional_id) if req.professional.is_approved and not req.professional.user.is_blocked else none) }}
+    {% endif %}
+    {{ price_card(req) }}
+    {{ history(req) }}
+  </aside>
+</div>
 {% endblock %}

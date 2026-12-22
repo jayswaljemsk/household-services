@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import booking_row, pager %}
+{% block title %}Your bookings{% endblock %}
+{% block content %}
+<h1>Your bookings</h1>
+<nav class="tabs" aria-label="Show">
+  {% for name in tabs %}<a href="{{ url_for('customer.bookings', show=name) }}"{% if name == tab %} aria-current="page"{% endif %}>{{ name|capitalize }}</a>{% endfor %}
+</nav>
+{% if page.items %}
+<div class="booking-list">
+  {% for req in page.items %}
+  {{ booking_row(req, url_for('customer.request_detail', request_id=req.id), req.professional.full_name if req.professional else '') }}
+  {% endfor %}
+</div>
+{{ pager(page, 'customer.bookings', show=tab) }}
+{% else %}
+<div class="empty">
+  <p>{{ {'upcoming': 'Nothing planned.', 'done': 'Finished jobs show up here.', 'cancelled': 'No cancelled bookings.'}[tab] }}</p>
+  {% if tab == 'upcoming' %}<a class="btn btn-primary" href="{{ url_for('public.services') }}">Find a service</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
