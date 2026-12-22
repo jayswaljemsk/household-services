@@ -1,7 +1,7 @@
 """Approvals, services and packages, search and the public catalogue."""
 
 import pytest
-from conftest import text_of
+from conftest import PDF, text_of, upload
 
 from household.extensions import db
 from household.models import Approval, Package, Service
@@ -34,6 +34,31 @@ def test_no_document_means_no_approval(world, admin):
     admin.post(f"/admin/professionals/{person.id}/approve")
     db.session.refresh(person)
     assert person.approval == Approval.PENDING
+
+
+def test_a_rejected_professional_can_send_a_new_document(world, admin):
+    person = world.professional(approval=Approval.PENDING)
+    url = f"/admin/professionals/{person.id}/reject"
+    admin.post(url, data={"reason": ""})
+    db.session.refresh(person)
+    assert person.approval == Approval.PENDING
+
+    admin.post(url, data={"reason": "The scan is blurred"})
+    client = world.sign_in(person)
+    assert "The scan is blurred" in client.get("/professional/").text
+
+    client.post("/profile/document", data={"document": upload(PDF + b"clearer")})
+    db.session.refresh(person)
+    assert person.approval == Approval.PENDING
+    assert person.document.data.endswith(b"clearer")
+
+
+def test_an_approved_professional_cannot_swap_the_document(world):
+    person = world.professional()
+    world.sign_in(person).post("/profile/document", data={"document": upload(PDF + b"other")})
+    db.session.refresh(person)
+    assert person.document.data == PDF
+    assert person.is_approved
 
 
 def test_services_can_be_added_changed_and_deleted(world, admin):
@@ -120,3 +145,12 @@ def test_public_profiles_hide_contact_details(client, world):
 def test_unapproved_professionals_have_no_public_profile(client, world, approval):
     person = world.professional(approval=approval)
     assert client.get(f"/professionals/{person.id}").status_code == 404
+
+
+def test_what_people_write_is_shown_as_text(world):
+    customer = world.customer()
+    customer.full_name = "<script>alert(1)</script>"
+    request = world.request(customer)
+    page = world.sign_in(world.professional()).get(f"/professional/requests/{request.id}").text
+    assert "<script>alert(1)" not in page
+    assert "&lt;script&gt;" in page
