@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="lead-text">{{ text }}</p>
+<a class="btn btn-primary" href="{{ home_url() }}">Go to the home page</a>
+{% endblock %}

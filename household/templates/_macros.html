@@ -1,0 +1,67 @@
+{% macro icon(name) -%}
+<svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro status(value) -%}
+<span class="status status-{{ value }}">{{ value|capitalize }}</span>
+{%- endmacro %}
+
+{% macro stars(rating, count=none) -%}
+{% if rating %}
+<span class="stars" role="img" aria-label="{{ rating }} out of 5 stars">
+  {%- for n in range(1, 6) %}<svg class="icon{% if n <= rating|round %} is-on{% endif %}" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#star-fill"></use></svg>{% endfor -%}
+</span>
+{% if count is not none %}<span class="number">{{ rating }}</span> <span class="muted">from {{ count }} review{{ '' if count == 1 else 's' }}</span>{% endif %}
+{% else %}<span class="muted">No reviews yet</span>{% endif %}
+{%- endmacro %}
+
+{# One labelled input with its help text and errors tied to it for screen readers. #}
+{% macro field(f, extra_class='') %}
+{% set ids = [] %}
+{% if f.description %}{% set _ = ids.append(f.id ~ '-help') %}{% endif %}
+{% if f.errors %}{% set _ = ids.append(f.id ~ '-error') %}{% endif %}
+{% set control = 'form-select' if f.type == 'SelectField' else 'form-control' %}
+{% set attrs = {'class': control ~ (' is-invalid' if f.errors else '')} %}
+{% if ids %}{% set _ = attrs.update({'aria-describedby': ids|join(' ')}) %}{% endif %}
+{% if f.errors %}{% set _ = attrs.update({'aria-invalid': 'true'}) %}{% endif %}
+<div class="field {{ extra_class }}">
+  <label class="form-label" for="{{ f.id }}">{{ f.label.text }}</label>
+  {{ f(**attrs) }}
+  {% if f.description %}<div class="field-help" id="{{ f.id }}-help">{{ f.description }}</div>{% endif %}
+  {{ errors(f) }}
+</div>
+{% endmacro %}
+
+{% macro errors(f) %}
+{% if f.errors %}<div class="field-error" id="{{ f.id }}-error">{{ f.errors|join(' ') }}</div>{% endif %}
+{% endmacro %}
+
+{# A button that changes something: always a POST form with a CSRF token. #}
+{% macro action(url, label, style='btn-quiet', icon_name=none, confirm=none, yes=none, about=none, next=none) %}
+<form method="post" action="{{ url }}"{% if confirm %} data-confirm="{{ confirm }}"{% endif %}{% if yes %} data-yes="{{ yes }}"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <button type="submit" class="btn {{ style }}">{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ label }}{% if about %}<span class="visually-hidden"> {{ about }}</span>{% endif %}</button>
+</form>
+{% endmacro %}
+
+{% macro tabs(current, options, endpoint, param, all_label='All') %}
+<nav class="tabs" aria-label="Filter">
+  <a href="{{ url_for(endpoint) }}"{% if not current %} aria-current="page"{% endif %}>{{ all_label }}</a>
+  {% for value in options %}
+  <a href="{{ url_for(endpoint, **{param: value}) }}"{% if current == value %} aria-current="page"{% endif %}>{{ value|capitalize }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro pager(page, endpoint) %}
+{% if page.pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if page.has_prev %}<a class="btn btn-quiet" href="{{ url_for(endpoint, page=page.prev_num, **kwargs) }}">Newer</a>{% endif %}
+  <span class="number">Page {{ page.page }} of {{ page.pages }}</span>
+  {% if page.has_next %}<a class="btn btn-quiet" href="{{ url_for(endpoint, page=page.next_num, **kwargs) }}">Older</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
+{% macro visit(req) %}{{ req.scheduled_date|weekday }}, {{ req.slot }}{% endmacro %}
