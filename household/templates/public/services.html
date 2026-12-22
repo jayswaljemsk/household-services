@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Search services{% endblock %}
+{% block content %}
+<h1>Search services</h1>
+<form class="search-bar mt-4" role="search">
+  <div>
+    <label class="form-label" for="q">Service or job</label>
+    <input class="form-control" id="q" name="q" type="search" maxlength="80" value="{{ q }}">
+  </div>
+  <div>
+    <label class="form-label" for="pin">PIN code</label>
+    <input class="form-control" id="pin" name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" title="6 digits" autocomplete="postal-code" value="{{ pin }}">
+  </div>
+  <button type="submit" class="btn btn-primary">{{ icon('search') }}Search</button>
+</form>
+{% if problem %}<div class="message message-warning mt-3">{{ icon('exclamation-triangle') }}<span>{{ problem }}</span></div>{% endif %}
+
+<section class="section" aria-live="polite">
+  <h2>{{ services|length }} service{{ '' if services|length == 1 else 's' }}{% if pin %} near {{ pin }}{% endif %}</h2>
+  {% if services %}
+  <ul class="entry-list plain-list">
+    {% for service in services %}
+    <li><a class="entry" href="{{ url_for('public.service', service_id=service.id, pin=pin or none) }}">
+      <strong>{{ service.name }}</strong><span class="number">from {{ service.base_price|rupees }}</span>
+      <span class="muted">{{ service.description }}</span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty">
+    <p>Nothing matches{% if q %} “{{ q }}”{% endif %}{% if pin %} with a professional near {{ pin }}{% endif %}.</p>
+    <p><a href="{{ url_for('public.services') }}">See every service</a></p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
