@@ -42,8 +42,6 @@ def is_local_path(target: str | None) -> bool:
 def home_url() -> str:
     if not current_user.is_authenticated:
         return url_for("public.home")
-    if current_user.is_professional:
-        return url_for("auth.profile")
     return url_for(f"{current_user.role}.home")
 
 

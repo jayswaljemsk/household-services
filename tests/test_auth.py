@@ -5,7 +5,7 @@ from conftest import PASSWORD, PDF, text_of, upload
 
 from household import create_app
 from household.extensions import db
-from household.models import LoginAttempt, User
+from household.models import Approval, LoginAttempt, User
 from household.services import accounts
 
 CUSTOMER = {
@@ -44,6 +44,15 @@ def test_password_is_stored_hashed(client, world):
     stored = accounts.find_by_email(CUSTOMER["email"]).password_hash
     assert PASSWORD not in stored
     assert stored.startswith("scrypt:")
+
+
+def test_professional_waits_for_approval(client, world):
+    client.post("/register/professional", data=professional_form(world))
+    person = accounts.find_by_email(CUSTOMER["email"]).professional
+    assert person.approval == Approval.PENDING
+    assert person.document.data == PDF
+    assert "being checked" in client.get("/professional/").text
+    assert client.get("/professional/search").location == "/professional/"
 
 
 @pytest.mark.parametrize(
@@ -100,6 +109,15 @@ def test_uploaded_name_is_cleaned(client, world):
     client.post("/register/professional", data=data)
     document = accounts.find_by_email(CUSTOMER["email"]).professional.document
     assert document.filename == "etc_pass_wd.pdf"
+
+
+def test_sign_in_goes_to_the_right_home(world):
+    for person, home in [
+        (world.customer(), "/customer/"),
+        (world.professional(), "/professional/"),
+        (world.admin(), "/admin/"),
+    ]:
+        assert world.sign_in(person).get("/login").location == home
 
 
 def test_wrong_password_and_unknown_email_look_the_same(client, world):

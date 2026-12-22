@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import action, stars, status, visit %}
+{% block title %}Your work{% endblock %}
+{% macro job_table(jobs) %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th scope="col">Job</th><th scope="col">When</th><th scope="col">Customer</th><th scope="col">Address</th><th scope="col"><span class="visually-hidden">Close</span></th></tr></thead>
+    <tbody>
+      {% for req in jobs %}
+      <tr>
+        <td class="row-title"><a href="{{ url_for('professional.request_detail', request_id=req.id) }}">{{ req.title }}</a></td>
+        <td data-label="When">{{ visit(req) }}</td>
+        <td data-label="Customer"><span>{{ req.customer.full_name }}<br><a href="tel:+91{{ req.customer.phone }}">{{ req.customer.phone }}</a></span></td>
+        <td data-label="Address">{{ req.address }}, {{ req.city }} {{ req.pin_code }}</td>
+        <td class="row-actions"><div class="actions">{{ action(url_for('professional.close_request', request_id=req.id), 'Close job', about=req.title, confirm='Close this job? Only do this when the work is finished.', yes='Yes, close it', next=url_for('professional.home')) }}</div></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}
+{% block content %}
+<h1>Hello, {{ professional.full_name.split(' ')[0] }}</h1>
+<p>{{ professional.service.name }}, {{ professional.city }}. {{ stars(rating[0], rating[1]) }}</p>
+
+<section class="section">
+  <h2>Today</h2>
+  {% if due %}{{ job_table(due) }}{% else %}<p class="empty">No jobs today.</p>{% endif %}
+</section>
+
+<section class="section">
+  <h2>Requests to answer</h2>
+  {% if waiting %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">Job</th><th scope="col">When</th><th scope="col">Customer</th><th scope="col">Area</th><th scope="col">Price</th><th scope="col"><span class="visually-hidden">Answer</span></th></tr></thead>
+      <tbody>
+        {% for req in waiting %}
+        <tr>
+          <td class="row-title"><a href="{{ url_for('professional.request_detail', request_id=req.id) }}">{{ req.title }}</a>{% if req.professional_id %}<br><span class="muted">Asked for you by name</span>{% endif %}</td>
+          <td data-label="When">{{ visit(req) }}</td>
+          <td data-label="Customer">{{ req.customer.full_name }}</td>
+          <td data-label="Area">{{ req.city }}, {{ req.pin_code }}</td>
+          <td data-label="Price" class="number">{{ req.price|rupees }}</td>
+          <td class="row-actions"><div class="actions">
+            {{ action(url_for('professional.accept_request', request_id=req.id), 'Accept', 'btn-primary', about=req.title) }}
+            {{ action(url_for('professional.reject_request', request_id=req.id), 'Reject', about=req.title) }}
+          </div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="empty">Nothing is waiting. New {{ professional.service.name }} requests show up here.</p>{% endif %}
+</section>
+
+{% if upcoming %}
+<section class="section">
+  <h2>Coming up</h2>
+  {{ job_table(upcoming) }}
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="section-head">
+    <h2>Closed</h2>
+    <a href="{{ url_for('professional.search', status='closed') }}">See all closed jobs</a>
+  </div>
+  {% if closed %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">Job</th><th scope="col">Closed on</th><th scope="col">Customer</th><th scope="col">Rating</th></tr></thead>
+      <tbody>
+        {% for req in closed %}
+        <tr>
+          <td class="row-title"><a href="{{ url_for('professional.request_detail', request_id=req.id) }}">{{ req.title }}</a></td>
+          <td data-label="Closed on">{{ req.date_of_completion|day }}</td>
+          <td data-label="Customer">{{ req.customer.full_name }}</td>
+          <td data-label="Rating"><span>{{ stars(req.review.rating if req.review else none) }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="empty">Jobs you finish are listed here with their rating.</p>{% endif %}
+</section>
+{% endblock %}

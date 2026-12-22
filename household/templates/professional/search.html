@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, pager, stars, status, visit %}
+{% block title %}Search your jobs{% endblock %}
+{% block content %}
+<h1>Search your jobs</h1>
+<form class="row g-3 align-items-end mt-2" role="search">
+  <div class="col-md-5">
+    <label class="form-label" for="q">Customer, city or PIN code</label>
+    <input class="form-control" type="search" id="q" name="q" value="{{ q }}" maxlength="80">
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label" for="date">Date</label>
+    <input class="form-control" type="date" id="date" name="date" value="{{ date }}">
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label" for="status">Status</label>
+    <select class="form-select" id="status" name="status">
+      <option value="">Any</option>
+      {% for value in ['requested', 'assigned', 'closed', 'rejected', 'cancelled'] %}<option value="{{ value }}"{% if value == status_filter %} selected{% endif %}>{{ value|capitalize }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">{{ icon('search') }}Search</button></div>
+</form>
+<section class="section">
+  <h2>{{ page.total }} job{{ '' if page.total == 1 else 's' }}</h2>
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">Job</th><th scope="col">When</th><th scope="col">Customer</th><th scope="col">Area</th><th scope="col">Status</th><th scope="col">Rating</th></tr></thead>
+      <tbody>
+        {% for req in page.items %}
+        <tr>
+          <td class="row-title"><a href="{{ url_for('professional.request_detail', request_id=req.id) }}">{{ req.title }}</a></td>
+          <td data-label="When">{{ visit(req) }}</td>
+          <td data-label="Customer">{{ req.customer.full_name }}</td>
+          <td data-label="Area">{{ req.city }}, {{ req.pin_code }}</td>
+          <td data-label="Status"><span>{{ status(req.status) }}</span></td>
+          <td data-label="Rating"><span>{{ stars(req.review.rating if req.review else none) }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pager(page, 'professional.search', q=q or none, date=date or none, status=status_filter or none) }}
+  {% else %}<p class="empty">No jobs match. Try fewer filters.</p>{% endif %}
+</section>
+{% endblock %}

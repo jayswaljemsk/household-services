@@ -1,0 +1,145 @@
+"""Pages for service professionals: requests to answer, jobs, search and summary."""
+
+from datetime import date
+
+from flask import Blueprint, render_template, request, url_for
+from flask_login import current_user
+from sqlalchemy import select
+
+from ..access import approved_professional_required, professional_required
+from ..clock import today
+from ..extensions import db
+from ..forms import DocumentForm
+from ..models import Customer, ServiceRequest, Status
+from ..services import catalogue, lifecycle, reports
+from ..web import attempt, go_back
+
+bp = Blueprint("professional", __name__, url_prefix="/professional")
+
+PER_PAGE = 10
+
+
+def _jobs(*conditions):
+    return select(ServiceRequest).where(
+        ServiceRequest.professional_id == current_user.professional.id, *conditions
+    )
+
+
+@bp.get("/")
+@professional_required
+def home():
+    professional = current_user.professional
+    if not professional.is_approved:
+        return render_template(
+            "professional/waiting.html", professional=professional, form=DocumentForm()
+        )
+    waiting = db.session.scalars(
+        select(ServiceRequest)
+        .where(lifecycle.open_to(professional))
+        .order_by(ServiceRequest.scheduled_date, ServiceRequest.id)
+        .limit(50)
+    ).all()
+    # Jobs in the same postal district come first.
+    waiting.sort(key=lambda r: r.pin_code[:3] != professional.pin_code[:3])
+    active = db.session.scalars(
+        _jobs(ServiceRequest.status == Status.ASSIGNED).order_by(ServiceRequest.scheduled_date)
+    ).all()
+    closed = db.session.scalars(
+        _jobs(ServiceRequest.status == Status.CLOSED)
+        .order_by(ServiceRequest.date_of_completion.desc())
+        .limit(5)
+    ).all()
+    return render_template(
+        "professional/home.html",
+        professional=professional,
+        waiting=waiting,
+        due=[r for r in active if r.scheduled_date <= today()],
+        upcoming=[r for r in active if r.scheduled_date > today()],
+        closed=closed,
+        rating=reports.rating_of(professional),
+    )
+
+
+@bp.get("/requests/<int:request_id>")
+@professional_required
+def request_detail(request_id):
+    found = lifecycle.get_visible(request_id, current_user)
+    return render_template(
+        "professional/request.html",
+        req=found,
+        show_contact=lifecycle.shows_contact_details(found, current_user),
+    )
+
+
+@bp.post("/requests/<int:request_id>/accept")
+@approved_professional_required
+def accept_request(request_id):
+    done = attempt(
+        lifecycle.accept,
+        db.get_or_404(ServiceRequest, request_id),
+        current_user.professional,
+        success="The job is yours. The customer's phone number and address are now shown.",
+    )
+    if done:
+        return go_back(url_for("professional.request_detail", request_id=request_id))
+    return go_back(url_for("professional.home"))
+
+
+@bp.post("/requests/<int:request_id>/reject")
+@approved_professional_required
+def reject_request(request_id):
+    attempt(
+        lifecycle.reject,
+        db.get_or_404(ServiceRequest, request_id),
+        current_user.professional,
+        success="Rejected. It is off your list.",
+    )
+    return go_back(url_for("professional.home"))
+
+
+@bp.post("/requests/<int:request_id>/close")
+@approved_professional_required
+def close_request(request_id):
+    attempt(
+        lifecycle.close,
+        lifecycle.get_visible(request_id, current_user),
+        current_user,
+        success="The job is closed. The customer can now review and pay.",
+    )
+    return go_back(url_for("professional.request_detail", request_id=request_id))
+
+
+@bp.get("/search")
+@approved_professional_required
+def search():
+    text = request.args.get("q", "").strip()[:80]
+    status = request.args.get("status", "")
+    day_text = request.args.get("date", "")
+    try:
+        day = date.fromisoformat(day_text) if day_text else None
+    except ValueError:
+        day = None
+
+    query = select(ServiceRequest).join(Customer).where(lifecycle.visible_to(current_user))
+    if text:
+        query = query.where(
+            catalogue.matches(
+                text, Customer.full_name, ServiceRequest.city, ServiceRequest.pin_code
+            )
+        )
+    if status in set(Status):
+        query = query.where(ServiceRequest.status == status)
+    if day:
+        query = query.where(ServiceRequest.scheduled_date == day)
+    page = db.paginate(
+        query.order_by(ServiceRequest.scheduled_date.desc(), ServiceRequest.id.desc()),
+        per_page=PER_PAGE,
+        max_per_page=PER_PAGE,
+    )
+    return render_template(
+        "professional/search.html",
+        page=page,
+        q=text,
+        status_filter=status,
+        date=day.isoformat() if day else "",
+    )

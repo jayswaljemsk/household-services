@@ -6,11 +6,13 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, s
 from flask_login import current_user, login_required, login_user, logout_user
 from wtforms import SelectChoice
 
+from ..access import professional_required
 from ..errors import ServiceError
 from ..extensions import db
 from ..forms import (
     CustomerProfileForm,
     CustomerRegistrationForm,
+    DocumentForm,
     LoginForm,
     PasswordForm,
     ProfessionalProfileForm,
@@ -18,7 +20,7 @@ from ..forms import (
 )
 from ..models import Document
 from ..services import accounts, catalogue, documents
-from ..web import home_url, is_local_path
+from ..web import attempt, home_url, is_local_path
 
 bp = Blueprint("auth", __name__)
 
@@ -127,6 +129,22 @@ def change_password():
         form_class = CustomerProfileForm if current_user.is_customer else ProfessionalProfileForm
         profile_form = form_class(formdata=None, obj=current_user.profile)
     return render_template("auth/profile.html", form=profile_form, password_form=form), 400
+
+
+@bp.post("/profile/document")
+@professional_required
+def replace_document():
+    form = DocumentForm()
+    if not form.validate_on_submit():
+        flash("Attach a PDF, PNG or JPG first.", "danger")
+        return redirect(url_for("professional.home"))
+    attempt(
+        lambda: accounts.replace_document(
+            current_user.professional, documents.check_upload(form.document.data)
+        ),
+        success="Your document is with the admin.",
+    )
+    return redirect(url_for("professional.home"))
 
 
 @bp.get("/documents/<int:document_id>")

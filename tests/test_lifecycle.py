@@ -34,6 +34,41 @@ def booking(**changes):
     }
 
 
+def test_the_whole_journey_through_the_pages(world):
+    customer, professional = world.customer(), world.professional()
+    buyer, worker = world.sign_in(customer), world.sign_in(professional)
+    package = world.plumbing.packages[0]
+
+    created = buyer.post(f"/customer/book/{world.plumbing.id}", data=booking(package_id=package.id))
+    page = created.location
+    request = customer.requests[0]
+    assert (request.status, request.price) == (Status.REQUESTED, package.price)
+    assert "Plumbing plus" in worker.get("/professional/").text
+
+    worker.post(f"/professional/requests/{request.id}/accept")
+    assert world.reload(request).status == Status.ASSIGNED
+    assert professional.phone in buyer.get(page).text
+
+    buyer.post(f"{page}/close")
+    request = world.reload(request)
+    assert request.status == Status.CLOSED
+    assert request.date_of_completion is not None
+
+    buyer.post(f"{page}/review", data={"rating": 4, "remarks": "Neat work"})
+    buyer.post(f"{page}/pay", data=CARD)
+    request = world.reload(request)
+    assert (request.review.rating, request.review.professional_id) == (4, professional.id)
+    assert (request.payment.amount, request.payment.card_last4) == (package.price, "4242")
+    assert "Neat work" in worker.get(f"/professional/requests/{request.id}").text
+    assert [e.message.split(" ", 1)[1] for e in request.events] == [
+        "sent the request to any Plumbing professional",
+        "accepted the job",
+        "closed the job",
+        "rated the job 4 out of 5",
+        "paid ₹900",
+    ]
+
+
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
@@ -85,6 +120,16 @@ def test_two_people_acting_at_the_same_moment(app, world):
     with pytest.raises(ServiceError, match="already been taken"):
         lifecycle.accept(request, sunil)
     assert world.reload(request).professional_id == ravi.id
+
+
+def test_rejecting_an_open_request_leaves_it_for_others(world):
+    ravi, sunil = world.professional("ravi"), world.professional("sunil")
+    request = world.request(world.customer())
+    client = world.sign_in(ravi)
+    client.post(f"/professional/requests/{request.id}/reject")
+    assert "Nothing is waiting" in client.get("/professional/").text
+    assert world.reload(request).status == Status.REQUESTED
+    lifecycle.accept(request, sunil)
 
 
 def test_a_request_by_name_can_be_rejected_then_offered_to_everyone(world):
@@ -142,6 +187,13 @@ def test_moves_that_are_not_allowed(world):
             move()
     states = [world.reload(r).status for r in (waiting, done, cancelled)]
     assert states == [Status.REQUESTED, Status.CLOSED, Status.CANCELLED]
+
+
+def test_either_side_can_close_the_job(world):
+    customer, professional = world.customer(), world.professional()
+    request = world.assigned(customer, professional)
+    world.sign_in(professional).post(f"/professional/requests/{request.id}/close")
+    assert world.reload(request).status == Status.CLOSED
 
 
 def test_a_review_can_be_updated_but_not_doubled(world):
