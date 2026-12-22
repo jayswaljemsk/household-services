@@ -1,3 +1,4 @@
+import os
 import re
 from datetime import timedelta
 from io import BytesIO
@@ -50,7 +51,8 @@ def app(tmp_path):
             "TESTING": True,
             "PRODUCTION": False,
             "SECRET_KEY": "only for tests",
-            "SQLALCHEMY_DATABASE_URI": f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
+            "SQLALCHEMY_DATABASE_URI": os.environ.get("TEST_DATABASE_URL")
+            or f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
             "WTF_CSRF_ENABLED": False,
             "DEMO_MODE": False,
             "DEMO_PASSWORD": PASSWORD,
@@ -59,6 +61,7 @@ def app(tmp_path):
     )
     app.test_client_class = SeparateRequests
     with app.app_context():
+        db.drop_all()
         db.create_all()
         yield app
         db.session.remove()

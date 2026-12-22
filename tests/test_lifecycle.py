@@ -4,11 +4,12 @@ from datetime import timedelta
 
 import pytest
 from conftest import text_of
+from sqlalchemy import update
 
 from household.clock import today
 from household.errors import InvalidInput, NotFound, ServiceError
 from household.extensions import db
-from household.models import Approval, Status
+from household.models import Approval, ServiceRequest, Status
 from household.services import accounts, lifecycle
 
 CARD = {
@@ -122,9 +123,10 @@ def test_two_people_acting_at_the_same_moment(app, world):
     assert request.professional_id is None  # loaded into this session, and now out of date
 
     with db.engine.begin() as other_visitor:
-        other_visitor.exec_driver_sql(
-            "UPDATE service_requests SET status='assigned', professional_id=? WHERE id=?",
-            (ravi.id, request.id),
+        other_visitor.execute(
+            update(ServiceRequest)
+            .where(ServiceRequest.id == request.id)
+            .values(status=Status.ASSIGNED, professional_id=ravi.id)
         )
     with pytest.raises(ServiceError, match="already been taken"):
         lifecycle.accept(request, sunil)
