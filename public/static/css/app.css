@@ -25,6 +25,7 @@
   --green-wash: #dcf3e5;
   --red: #b3261e;
   --red-wash: #fde6e3;
+  --shade: rgb(22 24 29 / 0.5);
   --chart-mark: #2f62d9;
   --font: "Archivo", system-ui, "Segoe UI", sans-serif;
   --radius: 4px;
@@ -985,7 +986,7 @@ dialog {
 }
 
 dialog::backdrop {
-  background: rgb(22 24 29 / 0.5);
+  background: var(--shade);
 }
 
 @media (prefers-reduced-motion: reduce) {
