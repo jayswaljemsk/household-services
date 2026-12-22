@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tabs, pager %}
+{% from "admin/_tables.html" import requests_table with context %}
+{% block title %}Requests{% endblock %}
+{% block content %}
+<h1>Requests</h1>
+{{ tabs(status_filter, ['requested', 'assigned', 'closed', 'rejected', 'cancelled'], 'admin.requests', 'status') }}
+{% if page.items %}{{ requests_table(page.items) }}{{ pager(page, 'admin.requests', status=status_filter or none) }}{% else %}<p class="empty">No {{ status_filter }} requests.</p>{% endif %}
+{% endblock %}
