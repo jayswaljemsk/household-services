@@ -55,7 +55,7 @@ def book(service_id):
         package_id=request.args.get("package", 0, type=int),
         professional_id=request.args.get("professional", 0, type=int),
     )
-    form.package_id.choices = [SelectChoice(0, "Standard visit")] + [
+    form.package_id.choices = [SelectChoice(0, service.visit_name)] + [
         SelectChoice(p.id, p.name) for p in service.active_packages
     ]
     rated = catalogue.professionals_for(service.id, customer.pin_code)

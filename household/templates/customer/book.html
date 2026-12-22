@@ -14,7 +14,7 @@
     {% set package = service.active_packages[loop.index0 - 1] if loop.index0 else none %}
     <label class="choice" for="{{ option.id }}">
       {{ option(required=true) }}
-      <span class="choice-text"><strong>{{ option.label.text }}</strong><span class="muted">{{ package.description if package else 'Someone comes to look, and fixes small things on the spot.' }}</span></span>
+      <span class="choice-text"><strong>{{ option.label.text }}</strong><span class="muted">{{ package.description if package else service.visit_description }}</span></span>
       <span class="number">{{ (package.price if package else service.base_price)|rupees }}</span>
     </label>
     {% endfor %}
