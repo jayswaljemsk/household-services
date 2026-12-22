@@ -1,6 +1,9 @@
 """Things every page shares: template helpers, security headers and error pages."""
 
+from urllib.parse import urlsplit
+
 from flask import Flask, render_template, request, url_for
+from flask_login import current_user
 from flask_wtf.csrf import CSRFError
 from werkzeug.exceptions import HTTPException
 
@@ -28,8 +31,18 @@ ERROR_TEXT = {
 }
 
 
+def is_local_path(target: str | None) -> bool:
+    """True only for a path on this site, so a link cannot send people elsewhere."""
+    if not target or not target.startswith("/") or target.startswith("//") or "\\" in target:
+        return False
+    parts = urlsplit(target)
+    return not parts.scheme and not parts.netloc
+
+
 def home_url() -> str:
-    return url_for("public.home")
+    if not current_user.is_authenticated:
+        return url_for("public.home")
+    return url_for("auth.profile")
 
 
 def _duration(minutes: int) -> str:

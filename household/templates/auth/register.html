@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Create an account{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<h1>Create an account</h1>
+<section class="form-section">
+  <h2>I need something done</h2>
+  <p>Book a service, follow the job and leave a review. You can start right away.</p>
+  <a class="btn btn-primary" href="{{ url_for('auth.register_customer') }}">Register as a customer</a>
+</section>
+<section class="form-section">
+  <h2>I do the work</h2>
+  <p>Choose the one service you are best at and upload your ID or certificate. The admin checks it before you can take jobs.</p>
+  <a class="btn btn-quiet" href="{{ url_for('auth.register_professional') }}">Register as a professional</a>
+</section>
+{% endblock %}

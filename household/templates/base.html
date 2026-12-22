@@ -23,7 +23,20 @@
         <li class="nav-item"><a class="nav-link" href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a></li>
         {% endmacro %}
         <ul class="navbar-nav gap-lg-1 mt-2 mt-lg-0">
-          {{ link('public.services', 'Services') }}
+          {% if not current_user.is_authenticated %}
+            {{ link('public.services', 'Services') }}
+            {{ link('auth.register', 'Register') }}
+            {{ link('auth.login', 'Sign in') }}
+          {% else %}
+            {{ link('public.services', 'Services') }}
+            {{ link('auth.profile', 'Profile') }}
+            <li class="nav-item">
+              <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="nav-link">Sign out</button>
+              </form>
+            </li>
+          {% endif %}
         </ul>
       </div>
     </div>
@@ -53,7 +66,17 @@
   </div>
 </footer>
 
+<dialog id="confirm-dialog" aria-labelledby="confirm-text">
+  <form method="dialog">
+    <p id="confirm-text" data-text></p>
+    <div class="actions">
+      <button type="submit" class="btn btn-primary" value="yes" data-yes>Yes, continue</button>
+      <button type="submit" class="btn btn-quiet" value="no">Go back</button>
+    </div>
+  </form>
+</dialog>
 <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

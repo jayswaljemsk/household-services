@@ -44,4 +44,10 @@
   <p class="empty">No services have been added yet.</p>
   {% endfor %}
 </div>
+{% if not current_user.is_authenticated %}
+<div class="section panel section-head">
+  <p class="mb-0"><strong>Good at one of these?</strong> Send your certificate and start taking jobs once it is checked.</p>
+  <a class="btn btn-quiet" href="{{ url_for('auth.register_professional') }}">Register as a professional</a>
+</div>
+{% endif %}
 {% endblock %}
