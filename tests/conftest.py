@@ -1,4 +1,6 @@
+import re
 from datetime import timedelta
+from io import BytesIO
 
 import pytest
 from flask.testing import FlaskClient
@@ -18,6 +20,7 @@ from household.models import (
     User,
 )
 from household.services import lifecycle
+from household.services.accounts import save_admin
 
 PASSWORD = "correct horse 9"
 PDF = b"%PDF-1.4\n% a tiny test file\n"
@@ -123,6 +126,9 @@ class World:
         db.session.commit()
         return person
 
+    def admin(self):
+        return save_admin("boss@example.com", PASSWORD)
+
     def request(self, customer, service=None, professional=None, package=None, days=2):
         return lifecycle.create(
             customer,
@@ -147,6 +153,14 @@ class World:
         lifecycle.close(request, customer.user)
         return request
 
+    def sign_in(self, person):
+        """A browser signed in as this person."""
+        user = person if isinstance(person, User) else person.user
+        client = self.app.test_client()
+        response = client.post("/login", data={"email": user.email, "password": PASSWORD})
+        assert response.status_code == 302, response.text
+        return client
+
     @staticmethod
     def reload(request):
         db.session.expire_all()
@@ -161,3 +175,12 @@ def world(app, password_hash):
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+
+def upload(data=PDF, name="certificate.pdf"):
+    return (BytesIO(data), name)
+
+
+def text_of(response) -> str:
+    """The visible text, on one line."""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", response.text))
