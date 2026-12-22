@@ -35,6 +35,12 @@ def _database_url(instance_path: Path) -> str:
     return url
 
 
+def _asset_version() -> str:
+    """Changes with each deployment, so browsers can keep style and script files until then."""
+    names = ("VERCEL_GIT_COMMIT_SHA", "VERCEL_DEPLOYMENT_ID")
+    return next((os.environ[name][-12:] for name in names if os.environ.get(name)), "")
+
+
 def engine_options(url: str) -> dict:
     """Postgres here sits behind a transaction pooler, so the app keeps no pool of its own
     and does not use named prepared statements, which such poolers may not support."""
@@ -59,6 +65,7 @@ def load_config(instance_path: str) -> dict:
     url = _database_url(instance)
     return {
         "PRODUCTION": production,
+        "ASSET_VERSION": _asset_version(),
         "SECRET_KEY": secret_key,
         "SQLALCHEMY_DATABASE_URI": url,
         "SQLALCHEMY_ENGINE_OPTIONS": engine_options(url),
