@@ -1,5 +1,6 @@
 """Things every page shares: template helpers, security headers and error pages."""
 
+from datetime import date
 from urllib.parse import urlsplit
 
 from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
@@ -102,6 +103,7 @@ def register(app: Flask) -> None:
         weekday=lambda value: f"{value:%a} {value.day} {value:%b}",
         moment=lambda value: f"{to_ist(value).day} {to_ist(value):%b %Y, %I:%M %p}",
         duration=_duration,
+        as_date=date.fromisoformat,
     )
     app.jinja_env.globals.update(home_url=home_url)
     app.jinja_env.filters["initials"] = _initials
