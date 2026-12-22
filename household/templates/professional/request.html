@@ -1,11 +1,14 @@
 {% extends "base.html" %}
-{% from "_macros.html" import action, field, stars %}
-{% from "_job.html" import job_sheet, history with context %}
+{% from "_macros.html" import action, field, icon, stars %}
+{% from "_job.html" import history, job_sheet, person_card, price_card with context %}
 {% block title %}{{ req.title }}{% endblock %}
 {% block content %}
-{% call job_sheet(req, show_contact) %}
-  {% if req.status in ['requested', 'assigned'] %}
-  <footer class="job-foot">
+<a class="back-link" href="{{ url_for('professional.home') }}">{{ icon('chevron-left') }}Today</a>
+<div class="split">
+  <div>
+    {% call job_sheet(req, show_address=show_contact) %}
+    {% if req.status in ['requested', 'assigned'] %}
+  <div class="job-foot">
     {% if req.status == 'requested' %}
     <p>The phone number and full address are shown once you accept.</p>
     <div class="actions">
@@ -35,15 +38,21 @@
     </details>
     {% endif %}
     {% endif %}
-  </footer>
-  {% endif %}
-{% endcall %}
-{% if req.review %}
-<section class="section">
-  <h2>What the customer said</h2>
-  {{ stars(req.review.rating) }}
-  {% if req.review.remarks %}<p class="mt-2">{{ req.review.remarks }}</p>{% endif %}
-</section>
-{% endif %}
-{{ history(req) }}
+  </div>
+    {% endif %}
+    {% endcall %}
+    {% if req.review %}
+    <section class="card-box mt-3">
+      <h2>What the customer said</h2>
+      {{ stars(req.review.rating) }}
+      {% if req.review.remarks %}<p class="mt-2">{{ req.review.remarks }}</p>{% endif %}
+    </section>
+    {% endif %}
+  </div>
+  <aside class="stack">
+    {{ person_card('Customer', req.customer, show_contact) }}
+    {{ price_card(req) }}
+    {{ history(req) }}
+  </aside>
+</div>
 {% endblock %}
