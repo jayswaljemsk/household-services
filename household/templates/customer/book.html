@@ -1,27 +1,60 @@
 {% extends "base.html" %}
-{% from "_macros.html" import field, errors %}
-{% from "customer/_details_fields.html" import when_and_where %}
+{% from "_macros.html" import day_and_time, errors, field, icon %}
 {% block title %}Book {{ service.name }}{% endblock %}
-{% block page_class %}page-narrow{% endblock %}
+{% macro job(option, text, minutes, price) %}
+<label class="choice" for="{{ option.id }}">
+  {{ option(required=true, **{'data-label': option.label.text, 'data-price': price|rupees}) }}
+  <span class="choice-text"><strong>{{ option.label.text }}</strong><span class="muted">{{ text }} About {{ minutes|duration }}.</span></span>
+  <span class="number strong">{{ price|rupees }}</span>
+</label>
+{% endmacro %}
 {% block content %}
-<h1>Book {{ service.name|lower if service.name[:2] != 'AC' else service.name }}</h1>
-<p class="lead-text">Nothing is charged now. You pay after the job is closed.</p>
-<form method="post" class="mt-4">
+<a class="back-link" href="{{ url_for('public.service', service_id=service.id) }}">{{ icon('chevron-left') }}{{ service.name }}</a>
+<h1>Book a visit</h1>
+<form method="post" class="split mt-4" data-booking="{{ service.id }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <fieldset class="field">
-    <legend><h2 class="mb-1">What do you need?</h2></legend>
-    {% for option in form.package_id %}
-    {% set package = service.active_packages[loop.index0 - 1] if loop.index0 else none %}
-    <label class="choice" for="{{ option.id }}">
-      {{ option(required=true) }}
-      <span class="choice-text"><strong>{{ option.label.text }}</strong><span class="muted">{{ package.description if package else service.visit_description }}</span></span>
-      <span class="number">{{ (package.price if package else service.base_price)|rupees }}</span>
-    </label>
-    {% endfor %}
-    {{ errors(form.package_id) }}
-  </fieldset>
-  {{ field(form.professional_id) }}
-  {{ when_and_where(form) }}
-  <button type="submit" class="btn btn-primary">Send request</button>
+  <div>
+    <section class="card-box">
+      <h2>What do you need?</h2>
+      <fieldset>
+        <legend class="visually-hidden">Job</legend>
+        {% for option in form.package_id %}
+        {% if loop.first %}{{ job(option, service.visit_description, service.duration_minutes, service.base_price) }}
+        {% else %}{% set package = service.active_packages[loop.index0 - 1] %}{{ job(option, package.description, package.duration_minutes, package.price) }}{% endif %}
+        {% endfor %}
+        {{ errors(form.package_id) }}
+      </fieldset>
+      <div class="mt-4">{{ field(form.notes) }}</div>
+    </section>
+
+    <section class="card-box mt-3">
+      <h2>Where?</h2>
+      {{ field(form.address) }}
+      <div class="row">
+        <div class="col-sm-7">{{ field(form.city) }}</div>
+        <div class="col-sm-5">{{ field(form.pin_code) }}</div>
+      </div>
+      <div class="message message-warning" data-nobody{% if someone_near %} hidden{% endif %}>{{ icon('geo-alt') }}<span>Nobody offers {{ service.name }} at this PIN code yet. We cover Chennai, Bengaluru and Pune for now.</span></div>
+    </section>
+
+    <section class="card-box mt-3">
+      <h2>Who and when?</h2>
+      {{ field(form.professional_id) }}
+      {{ day_and_time(form, times) }}
+    </section>
+  </div>
+
+  <aside class="card-box sticky">
+    <h2>Your booking</h2>
+    <dl class="summary-list">
+      <div><dt>Job</dt><dd data-show="job">{{ service.name }}</dd></div>
+      <div><dt>When</dt><dd data-show="when">Pick a day and time</dd></div>
+      <div><dt>Who</dt><dd data-show="who">Whoever is free</dd></div>
+      <div class="total"><dt>Price</dt><dd class="number" data-show="price">from {{ service.lowest_price|rupees }}</dd></div>
+    </dl>
+    <button type="submit" class="btn btn-primary w-100">Send request</button>
+    <p class="field-help">You pay after the job is done. Cancel free until the work starts.</p>
+  </aside>
 </form>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}" defer></script>{% endblock %}

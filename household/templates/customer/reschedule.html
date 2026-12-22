@@ -1,20 +1,15 @@
 {% extends "base.html" %}
-{% from "_macros.html" import field, errors %}
+{% from "_macros.html" import day_and_time, icon %}
 {% block title %}Move your visit{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 {% block content %}
+<a class="back-link" href="{{ url_for('customer.request_detail', request_id=req.id) }}">{{ icon('chevron-left') }}Back to the booking</a>
 <h1>Move your visit</h1>
-<p class="lead-text">{{ req.title }} with {{ req.professional.full_name }}.</p>
-<form method="post" class="mt-4">
+<p class="lead-text">{{ req.title }} with {{ req.professional.full_name }}. These are the times {{ req.professional.full_name.split(' ')[0] }} is free.</p>
+<form method="post" class="card-box mt-4">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {{ field(form.scheduled_date) }}
-  <fieldset class="field">
-    <legend>Time</legend>
-    {% for option in form.slot %}
-    <label class="choice" for="{{ option.id }}">{{ option(required=true) }}<span class="choice-text">{{ option.label.text }}</span></label>
-    {% endfor %}
-    {{ errors(form.slot) }}
-  </fieldset>
+  {{ day_and_time(form, times) }}
   <button type="submit" class="btn btn-primary">Move the visit</button>
 </form>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/booking.js') }}" defer></script>{% endblock %}

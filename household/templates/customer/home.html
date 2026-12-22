@@ -1,43 +1,72 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, stage, tabs, pager, visit %}
-{% block title %}Your bookings{% endblock %}
+{% from "_macros.html" import avatar, booking_row, icon, stage, visit %}
+{% block title %}Home{% endblock %}
+{% macro url(req) %}{{ url_for('customer.request_detail', request_id=req.id) }}{% endmacro %}
 {% block content %}
 <h1>Hello, {{ current_user.display_name.split(' ')[0] }}</h1>
-<section class="section mt-4">
-  <h2>What are you looking for?</h2>
-  <div class="actions">
-    {% for service in services %}
-    <a class="btn btn-quiet" href="{{ url_for('public.service', service_id=service.id, pin=current_user.customer.pin_code) }}">{{ icon(service.icon) }}{{ service.name }}</a>
-    {% endfor %}
-  </div>
-</section>
-<section class="section">
-  <h2>Your bookings</h2>
-  {{ tabs(status_filter, ['requested', 'assigned', 'closed', 'rejected', 'cancelled'], 'customer.home', 'status') }}
-  {% if page.items %}
-  <div class="table-wrap">
-    <table class="data-table stacks">
-      <thead><tr><th scope="col">Job</th><th scope="col">When</th><th scope="col">Professional</th><th scope="col">Price</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Next step</span></th></tr></thead>
-      <tbody>
-        {% for req in page.items %}
-        <tr>
-          <td class="row-title"><a href="{{ url_for('customer.request_detail', request_id=req.id) }}">{{ req.title }}</a></td>
-          <td data-label="When">{{ visit(req) }}</td>
-          <td data-label="Professional">{{ req.professional.full_name if req.professional else 'Nobody yet' }}</td>
-          <td data-label="Price" class="number">{{ req.price|rupees }}</td>
-          <td data-label="Status"><span>{{ stage(req) }}</span></td>
-          <td class="row-actions">
-            {% set label = 'Close job' if req.status == 'assigned' else 'Choose what next' if req.status == 'rejected' else 'Review and pay' if req.status == 'closed' and not req.payment and not req.review else 'Pay' if req.status == 'closed' and not req.payment else 'Review' if req.status == 'closed' and not req.review else '' %}
-            {% if label %}<a class="btn btn-quiet" href="{{ url_for('customer.request_detail', request_id=req.id) }}">{{ label }}<span class="visually-hidden">: {{ req.title }}</span></a>{% endif %}
-          </td>
-        </tr>
+<div class="split mt-4">
+  <div>
+    {% if next_visit %}
+    <section class="next-visit">
+      <div class="section-head mb-2"><h2>{{ 'Today' if next_visit.scheduled_date <= today else 'Your next visit' }}</h2>{{ stage(next_visit) }}</div>
+      <p class="next-title">{{ next_visit.title }}</p>
+      <p>{{ next_visit.scheduled_date|weekday }}. {{ next_visit.slot_label }}</p>
+      <div class="next-foot">
+        <div class="person">{{ avatar(next_visit.professional) }}<div><strong>{{ next_visit.professional.full_name }}</strong><br><a href="tel:+91{{ next_visit.professional.phone }}">{{ next_visit.professional.phone }}</a></div></div>
+        {% if not next_visit.started_at %}<div>Code for the door<br><strong class="start-code">{{ next_visit.start_code }}</strong></div>{% endif %}
+        <a class="btn" href="{{ url(next_visit) }}">See booking</a>
+      </div>
+    </section>
+    {% else %}
+    <section class="empty"><p>No visits planned. What needs doing at home?</p><a class="btn btn-primary" href="{{ url_for('public.services') }}">Find a service</a></section>
+    {% endif %}
+
+    {% if to_do %}
+    <section class="section-tight">
+      <h2>Needs you</h2>
+      <div class="booking-list">
+        {% for req in to_do %}
+        {{ booking_row(req, url(req), req.professional.full_name if req.professional else '', note=
+          'Declined. Offer it to someone else' if req.status == 'rejected'
+          else 'The day has passed. Pick a new time' if req.status == 'requested'
+          else 'Pay %s and leave a review' % req.price|rupees if not req.payment and not req.review
+          else 'Pay %s' % req.price|rupees if not req.payment
+          else 'How did it go? Leave a review') }}
         {% endfor %}
-      </tbody>
-    </table>
+      </div>
+    </section>
+    {% endif %}
+
+    {% if later %}
+    <section class="section-tight">
+      <div class="section-head"><h2>Coming up</h2><a href="{{ url_for('customer.bookings') }}">All bookings</a></div>
+      <div class="booking-list">
+        {% for req in later %}{{ booking_row(req, url(req), req.professional.full_name if req.professional else '') }}{% endfor %}
+      </div>
+    </section>
+    {% endif %}
   </div>
-  {{ pager(page, 'customer.home', status=status_filter or none) }}
-  {% else %}
-  <p class="empty">{% if status_filter %}You have no {{ status_filter }} bookings.{% else %}You have not booked anything yet. Pick a service above to start.{% endif %}</p>
-  {% endif %}
-</section>
+
+  <aside>
+    {% if again %}
+    <section class="card-box mb-4">
+      <h2>Book again</h2>
+      <ul class="plain-list again-list">
+        {% for req in again %}
+        <li>
+          <div class="person">{{ avatar(req.professional) }}<div><strong>{{ req.professional.full_name }}</strong><br><span class="muted">{{ req.title }}</span></div></div>
+          <a class="btn btn-quiet" href="{{ url_for('customer.book', service_id=req.service_id, package=req.package_id, professional=req.professional_id) }}">Book<span class="visually-hidden"> {{ req.professional.full_name }} again</span></a>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    <section class="card-box">
+      <h2>Something else?</h2>
+      <div class="chips">
+        {% for service in services %}<a class="chip" href="{{ url_for('public.service', service_id=service.id) }}">{{ icon(service.icon) }}{{ service.name }}</a>{% endfor %}
+      </div>
+    </section>
+  </aside>
+</div>
 {% endblock %}

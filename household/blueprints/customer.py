@@ -6,6 +6,7 @@ from sqlalchemy import select
 from wtforms import SelectChoice
 
 from ..access import customer_required
+from ..clock import today
 from ..errors import NotFound, ServiceError
 from ..extensions import db
 from ..forms import BookingForm, PaymentForm, RequestDetailsForm, RescheduleForm, ReviewForm
@@ -26,27 +27,61 @@ def _request_url(request_id: int) -> str:
     return url_for("customer.request_detail", request_id=request_id)
 
 
-@bp.get("/bookings")
-@customer_required
-def bookings():
-    return home()
+def _bookings(*conditions):
+    return select(ServiceRequest).where(
+        ServiceRequest.customer_id == current_user.customer.id, *conditions
+    )
 
 
 @bp.get("/")
 @customer_required
 def home():
-    status = request.args.get("status", "")
-    query = select(ServiceRequest).where(lifecycle.visible_to(current_user))
-    if status in set(Status):
-        query = query.where(ServiceRequest.status == status)
+    soonest = (ServiceRequest.scheduled_date, ServiceRequest.id)
+    visits = db.session.scalars(
+        _bookings(ServiceRequest.status == Status.ASSIGNED).order_by(*soonest)
+    ).all()
+    waiting = db.session.scalars(
+        _bookings(ServiceRequest.status == Status.REQUESTED).order_by(*soonest)
+    ).all()
+    declined = db.session.scalars(_bookings(ServiceRequest.status == Status.REJECTED)).all()
+    done = db.session.scalars(
+        _bookings(ServiceRequest.status == Status.CLOSED).order_by(
+            ServiceRequest.date_of_completion.desc()
+        )
+    ).all()
+    return render_template(
+        "customer/home.html",
+        next_visit=visits[0] if visits else None,
+        later=visits[1:] + [r for r in waiting if r.scheduled_date >= today()],
+        to_do=declined
+        + [r for r in waiting if r.scheduled_date < today()]
+        + [r for r in done if not r.payment or not r.review],
+        again=[r for r in done if r.professional.is_approved and r.service.is_active][:3],
+        services=catalogue.search_services(),
+    )
+
+
+BOOKING_TABS = {
+    "upcoming": (Status.REQUESTED, Status.ASSIGNED, Status.REJECTED),
+    "done": (Status.CLOSED,),
+    "cancelled": (Status.CANCELLED,),
+}
+
+
+@bp.get("/bookings")
+@customer_required
+def bookings():
+    tab = request.args.get("show", "upcoming")
+    if tab not in BOOKING_TABS:
+        tab = "upcoming"
+    newest_first = ServiceRequest.scheduled_date.desc()
+    order = ServiceRequest.scheduled_date if tab == "upcoming" else newest_first
     page = db.paginate(
-        query.order_by(ServiceRequest.date_of_request.desc(), ServiceRequest.id.desc()),
+        _bookings(ServiceRequest.status.in_(BOOKING_TABS[tab])).order_by(order, ServiceRequest.id),
         per_page=PER_PAGE,
         max_per_page=PER_PAGE,
     )
-    return render_template(
-        "customer/home.html", page=page, status_filter=status, services=catalogue.search_services()
-    )
+    return render_template("customer/bookings.html", page=page, tab=tab, tabs=BOOKING_TABS)
 
 
 @bp.route("/book/<int:service_id>", methods=["GET", "POST"])
@@ -61,12 +96,13 @@ def book(service_id):
         package_id=request.args.get("package", 0, type=int),
         professional_id=request.args.get("professional", 0, type=int),
     )
+    pin_code = form.pin_code.data or ""
+    rated = catalogue.professionals_for(service.id, pin_code)
     form.package_id.choices = [SelectChoice(0, service.visit_name)] + [
         SelectChoice(p.id, p.name) for p in service.active_packages
     ]
-    rated = catalogue.professionals_for(service.id, customer.pin_code)
-    form.professional_id.choices = [SelectChoice(0, "Anyone available (fastest)")] + [
-        SelectChoice(r.professional.id, _professional_label(r)) for r in rated
+    form.professional_id.choices = [SelectChoice(0, ANYONE)] + [
+        SelectChoice(r.professional.id, professional_label(r)) for r in rated
     ]
     if form.validate_on_submit():
         details = form.details("package_id", "professional_id")
@@ -81,15 +117,22 @@ def book(service_id):
         except ServiceError as error:
             flash(str(error), "danger")
         else:
-            flash("Your request is sent. You will see here when someone accepts.", "success")
-            return redirect(_request_url(created.id))
-    return render_template("customer/book.html", form=form, service=service)
+            return redirect(url_for("customer.request_detail", request_id=created.id, sent=1))
+    return render_template(
+        "customer/book.html",
+        form=form,
+        service=service,
+        times=availability.timetable([r.professional for r in rated]),
+        someone_near=bool(rated),
+    )
 
 
-def _professional_label(rated) -> str:
-    person = rated.professional
-    rating = f"rated {rated.rating} of 5" if rated.rating else "no reviews yet"
-    return f"{person.full_name}, {person.city}, {rating}"
+ANYONE = "Whoever is free"
+
+
+def professional_label(rated) -> str:
+    rating = f"{rated.rating} out of 5" if rated.rating else "no reviews yet"
+    return f"{rated.professional.full_name}, {rating}"
 
 
 @bp.get("/requests/<int:request_id>")
@@ -102,6 +145,8 @@ def request_detail(request_id):
         req=found,
         review_form=review_form,
         show_contact=lifecycle.shows_contact_details(found, current_user),
+        just_sent="sent" in request.args,
+        visit_began=availability.has_started(found.scheduled_date, found.slot),
     )
 
 
@@ -122,7 +167,15 @@ def edit_request(request_id):
             **form.details(),
         )
         return redirect(_request_url(request_id))
-    return render_template("customer/edit_request.html", form=form, req=found)
+    people = availability.covering(found.service_id, found.pin_code)
+    if found.professional_id:
+        people = [p for p in people if p.id == found.professional_id]
+    return render_template(
+        "customer/edit_request.html",
+        form=form,
+        req=found,
+        times=availability.timetable(people),
+    )
 
 
 @bp.route("/requests/<int:request_id>/reschedule", methods=["GET", "POST"])
@@ -146,7 +199,7 @@ def reschedule_request(request_id):
         "customer/reschedule.html",
         form=form,
         req=found,
-        times=availability.open_slots([found.professional], ignore=found.id),
+        times=availability.timetable([found.professional], ignore=found.id),
     )
 
 

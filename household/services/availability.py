@@ -84,3 +84,12 @@ def is_open(
     professionals: list[Professional], day: date, slot: str, *, ignore: int | None = None
 ) -> bool:
     return slot in open_slots(professionals, ignore=ignore).get(day, [])
+
+
+def timetable(professionals: list[Professional], *, ignore: int | None = None) -> dict:
+    """Free times as plain data for the booking page: "0" is anyone, then each person by id."""
+
+    def as_text(people: list[Professional]) -> dict[str, list[str]]:
+        return {day.isoformat(): slots for day, slots in open_slots(people, ignore=ignore).items()}
+
+    return {"0": as_text(professionals), **{str(p.id): as_text([p]) for p in professionals}}

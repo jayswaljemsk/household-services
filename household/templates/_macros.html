@@ -69,6 +69,49 @@
 </div>
 {% endmacro %}
 
+{# Two weeks of days, then the times. JavaScript switches off what is not free. #}
+{% macro day_and_time(form, times) %}
+<div data-times>
+  <script type="application/json">{{ times|tojson }}</script>
+  <fieldset class="field">
+    <legend>Day</legend>
+    <div class="days">
+      {% for day in times['0'] %}
+      {% set date = day|as_date %}
+      <label class="day" for="day-{{ day }}">
+        <input type="radio" id="day-{{ day }}" name="scheduled_date" value="{{ day }}" required{% if form.scheduled_date.data and form.scheduled_date.data.isoformat() == day %} checked{% endif %} data-label="{{ date|weekday }}">
+        <span>{{ 'Today' if date == today else date.strftime('%a') }}</span><strong>{{ date.day }}</strong><span>{{ date.strftime('%b') }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {{ errors(form.scheduled_date) }}
+  </fieldset>
+  <fieldset class="field">
+    <legend>Time</legend>
+    <div class="slots">
+      {% for option in form.slot %}
+      <label class="choice" for="{{ option.id }}">{{ option(required=true) }}<span class="choice-text"><strong>{{ option.label.text.split(', ')[0] }}</strong><span class="muted">{{ option.label.text.split(', ')[1] }}</span></span></label>
+      {% endfor %}
+    </div>
+    <p class="field-help" data-no-times hidden>Nobody is free on this day. Pick another one.</p>
+    {{ errors(form.slot) }}
+  </fieldset>
+</div>
+{% endmacro %}
+
+{# One line in a list of bookings. #}
+{% macro booking_row(req, url, who, note='') %}
+<a class="booking-row" href="{{ url }}">
+  {{ photo(req.service.icon) }}
+  <span class="booking-text">
+    <strong>{{ req.title }}</strong>
+    <span class="muted">{{ visit(req) }}{% if who %}, {{ who }}{% endif %}</span>
+    {% if note %}<span>{{ note }}</span>{% endif %}
+  </span>
+  {{ stage(req) }}
+</a>
+{% endmacro %}
+
 {% macro day_boxes(f) %}
 <fieldset class="field">
   <legend>{{ f.label.text }}</legend>

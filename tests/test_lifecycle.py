@@ -40,7 +40,7 @@ def test_the_whole_journey_through_the_pages(world):
     package = world.plumbing.packages[0]
 
     created = buyer.post(f"/customer/book/{world.plumbing.id}", data=booking(package_id=package.id))
-    page = created.location
+    page = created.location.split("?")[0]
     request = customer.requests[0]
     assert (request.status, request.price) == (Status.REQUESTED, package.price)
     assert "Plumbing plus" in worker.get("/professional/").text

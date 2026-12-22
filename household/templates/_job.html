@@ -1,50 +1,68 @@
-{# The job sheet: the one view of a request that all three roles share. #}
-{% from "_macros.html" import stage, visit %}
-{% macro job_sheet(req, show_contact, show_address=false) %}
+{# The parts of a booking page that customers, professionals and the admin share. #}
+{% from "_macros.html" import avatar, stage %}
+
+{% macro job_sheet(req, show_address=false) %}
 <article class="job-sheet">
   <header class="job-head">
     <div>
       <h1>{{ req.title }}</h1>
-      <span>Request {{ req.id }}, {{ req.service.name }}</span>
+      <span class="muted">{{ req.service.name }}, booking {{ req.id }}</span>
     </div>
-    <div class="job-side">
-      <div class="job-price number">{{ req.price|rupees }}</div>
-      {{ stage(req) }}
-    </div>
+    {{ stage(req) }}
   </header>
-  {% set order = ['requested', 'assigned', 'closed'] %}
-  {% if req.status in order %}
-  {% set now = order.index(req.status) %}
+  {% set steps = ['Requested', 'Confirmed', 'In progress', 'Done'] %}
+  {% if req.status in ['requested', 'assigned', 'closed'] %}
+  {% set now = 3 if req.status == 'closed' else 2 if req.started_at else 1 if req.status == 'assigned' else 0 %}
   <ol class="steps plain-list">
-    {% for step in order %}
-    <li class="{{ 'is-now' if loop.index0 == now else 'is-done' if loop.index0 < now }}"{% if loop.index0 == now %} aria-current="step"{% endif %}>{{ step|capitalize }}</li>
+    {% for step in steps %}
+    <li class="{{ 'is-now' if loop.index0 == now else 'is-done' if loop.index0 < now }}"{% if loop.index0 == now %} aria-current="step"{% endif %}>{{ step }}</li>
     {% endfor %}
   </ol>
   {% endif %}
+  {{ caller() if caller }}
   <div class="job-body">
     <dl class="facts">
-      <div><dt>When</dt><dd>{{ req.scheduled_date|weekday }}<br>{{ req.slot_label }}</dd></div>
-      <div><dt>Where</dt><dd>{% if show_contact or show_address %}{{ req.address }}<br>{% endif %}{{ req.city }}, {{ req.pin_code }}</dd></div>
-      <div><dt>Customer</dt><dd>{{ req.customer.full_name }}{% if show_contact %}<br><a href="tel:+91{{ req.customer.phone }}">{{ req.customer.phone }}</a>{% endif %}</dd></div>
-      <div><dt>Professional</dt><dd>
-        {%- if req.professional %}{{ req.professional.full_name }}{% if show_contact %}<br><a href="tel:+91{{ req.professional.phone }}">{{ req.professional.phone }}</a>{% endif %}
-        {%- else %}Nobody yet{% endif %}</dd></div>
-      <div><dt>Asked on</dt><dd>{{ req.date_of_request|moment }}</dd></div>
-      {% if req.date_of_completion %}<div><dt>Closed on</dt><dd>{{ req.date_of_completion|moment }}</dd></div>{% endif %}
-      {% if req.payment %}<div><dt>Paid</dt><dd>{{ req.payment.amount|rupees }}, card ending {{ req.payment.card_last4 }}<br>{{ req.payment.reference }}</dd></div>{% endif %}
+      <div><dt>When</dt><dd><span class="strong">{{ req.scheduled_date|weekday }}</span><br>{{ req.slot_label }}</dd></div>
+      <div><dt>Where</dt><dd>{% if show_address %}{{ req.address }}<br>{% endif %}{{ req.city }}, {{ req.pin_code }}</dd></div>
       {% if req.notes %}<div class="wide"><dt>What needs doing</dt><dd>{{ req.notes }}</dd></div>{% endif %}
     </dl>
   </div>
-  {{ caller() if caller }}
 </article>
 {% endmacro %}
 
+{% macro person_card(title, person, show_phone, link=none) %}
+<section class="card-box">
+  <h2>{{ title }}</h2>
+  <div class="person">
+    {{ avatar(person) }}
+    <div>
+      <strong>{% if link %}<a href="{{ link }}">{{ person.full_name }}</a>{% else %}{{ person.full_name }}{% endif %}</strong>
+      <br>{% if show_phone %}<a href="tel:+91{{ person.phone }}">{{ person.phone }}</a>{% else %}<span class="muted">{{ person.city }}</span>{% endif %}
+    </div>
+  </div>
+</section>
+{% endmacro %}
+
+{% macro price_card(req) %}
+<section class="card-box">
+  <h2>Price</h2>
+  <dl class="summary-list">
+    <div><dt>{{ req.title }}</dt><dd class="number">{{ req.price|rupees }}</dd></div>
+    {% if req.payment %}
+    <div><dt>Paid on {{ req.payment.paid_at|day }}</dt><dd>Card ending {{ req.payment.card_last4 }}</dd></div>
+    <div><dt>Reference</dt><dd>{{ req.payment.reference }}</dd></div>
+    {% endif %}
+  </dl>
+  {{ caller() if caller }}
+</section>
+{% endmacro %}
+
 {% macro history(req) %}
-<section class="section">
-  <h2>History</h2>
+<section class="card-box">
+  <h2>What happened</h2>
   <ol class="history plain-list">
-    {% for event in req.events %}
-    <li><span class="muted number">{{ event.created_at|moment }}</span><span>{{ event.message }}</span></li>
+    {% for event in req.events|reverse %}
+    <li><span>{{ event.message }}</span><span class="muted">{{ event.created_at|moment }}</span></li>
     {% endfor %}
   </ol>
 </section>

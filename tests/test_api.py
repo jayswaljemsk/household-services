@@ -70,6 +70,20 @@ def test_api_bookings_follow_the_same_rules(world):
     assert client.get("/api/v1/requests").json["total"] == 0
 
 
+def test_free_times_follow_the_area_and_the_diary(client, world):
+    ravi, sunil = world.professional("ravi"), world.professional("sunil")
+    world.professional("far", pin_code="560001")
+    world.assigned(world.customer(), ravi)
+    url = f"/api/v1/availability?service_id={world.plumbing.id}&pin=600036"
+    found = client.get(url).json
+    assert {p["name"] for p in found["professionals"]} == {"Ravi", "Sunil"}
+    day = (today() + timedelta(days=2)).isoformat()
+    assert found["times"][str(ravi.id)][day] == ["afternoon", "evening"]
+    assert found["times"][str(sunil.id)][day] == ["morning", "afternoon", "evening"]
+    assert found["times"]["0"][day] == ["morning", "afternoon", "evening"]
+    assert client.get("/api/v1/availability?pin=600036").status_code == 400
+
+
 def test_only_customers_can_book(world):
     for person in (world.professional(), world.admin()):
         response = world.sign_in(person).post("/api/v1/requests", json=body(world))
