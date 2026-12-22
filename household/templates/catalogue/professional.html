@@ -1,35 +1,46 @@
 {% extends "base.html" %}
-{% from "_macros.html" import stars %}
+{% from "_macros.html" import avatar, icon, stars %}
 {% set person = rated.professional %}
-{% block title %}{{ person.full_name }}{% endblock %}
+{% block title %}{{ person.full_name }}, {{ person.service.name }}{% endblock %}
 {% block description %}{{ person.description }}{% endblock %}
 {% block content %}
+<a class="back-link" href="{{ url_for('public.service', service_id=person.service_id) }}">{{ icon('chevron-left') }}{{ person.service.name }}</a>
 <div class="split">
   <div>
-    <h1>{{ person.full_name }}</h1>
-    <p>{{ stars(rated.rating, rated.review_count) }}</p>
-    <p class="lead-text">{{ person.description }}</p>
-    <section class="section">
+    <div class="person">
+      {{ avatar(person, large=true) }}
+      <div>
+        <h1 class="mb-0">{{ person.full_name }}</h1>
+        <span class="muted">{{ person.service.name }} in {{ person.city }}</span>
+      </div>
+    </div>
+    <p class="lead-text mt-4">{{ person.description }}</p>
+    <section class="section-tight">
       <h2>Reviews</h2>
-      {% for review in reviews %}
-      <article class="review">
-        {{ stars(review.rating) }} <span class="muted">{{ review.created_at|day }}</span>
-        {% if review.remarks %}<p>{{ review.remarks }}</p>{% endif %}
-      </article>
-      {% else %}
-      <p class="empty">Nobody has reviewed {{ person.full_name }} yet.</p>
-      {% endfor %}
+      <p>{{ stars(rated.rating, rated.review_count) }}</p>
+      {% if reviews %}
+      <div class="card-box">
+        {% for review in reviews %}
+        <article class="review">
+          {{ stars(review.rating) }}
+          <p>{{ review.remarks }}</p>
+          <p class="muted">{{ review.request.customer.full_name.split(' ')[0] }}, {{ review.created_at|day }}</p>
+        </article>
+        {% endfor %}
+      </div>
+      {% endif %}
     </section>
   </div>
-  <aside class="panel">
+  <aside class="card-box sticky">
     <dl class="facts mb-4">
-      <div><dt>Service</dt><dd><a href="{{ url_for('public.service', service_id=person.service_id) }}">{{ person.service.name }}</a></dd></div>
+      <div><dt>Next free</dt><dd class="strong">{% if next_free %}{{ next_free[0]|weekday }}, {{ next_free[1] }}{% else %}Fully booked for two weeks{% endif %}</dd></div>
+      <div><dt>Jobs done here</dt><dd>{{ jobs_done }}</dd></div>
       <div><dt>Experience</dt><dd>{{ person.experience_years }} year{{ '' if person.experience_years == 1 else 's' }}</dd></div>
-      <div><dt>Based in</dt><dd>{{ person.city }}, {{ person.pin_code }}</dd></div>
-      <div><dt>On the site since</dt><dd>{{ person.user.created_at|day }}</dd></div>
+      <div><dt>Area</dt><dd>{{ person.city }}, PIN codes starting {{ person.pin_code[:3] }}</dd></div>
+      <div><dt>Documents</dt><dd>{{ icon('shield-check') }} Checked</dd></div>
     </dl>
     {% if person.service.is_active and (not current_user.is_authenticated or current_user.is_customer) %}
-    <a class="btn btn-primary" href="{{ url_for('customer.book', service_id=person.service_id, professional=person.id) }}">Ask for {{ person.full_name.split(' ')[0] }}</a>
+    <a class="btn btn-primary w-100" href="{{ url_for('customer.book', service_id=person.service_id, professional=person.id) }}">Book {{ person.full_name.split(' ')[0] }}</a>
     {% endif %}
   </aside>
 </div>

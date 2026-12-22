@@ -1,65 +1,81 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, stars %}
+{% from "_macros.html" import avatar, icon, photo, stars %}
 {% block title %}{{ service.name }}{% endblock %}
 {% block description %}{{ service.description }}{% endblock %}
-{% macro book(package=none, person=none, label='Book', style='btn-quiet', about='') %}
-{% if not current_user.is_authenticated or current_user.is_customer %}
-<a class="btn {{ style }}" href="{{ url_for('customer.book', service_id=service.id, package=package, professional=person) }}">{{ label }}{% if about %}<span class="visually-hidden"> {{ about }}</span>{% endif %}</a>
-{% endif %}
+{% set can_book = not current_user.is_authenticated or current_user.is_customer %}
+{% macro job(name, text, minutes, price, package=none, main=false) %}
+<li>
+  <div>
+    <h3>{{ name }}</h3>
+    <p>{{ text }}</p>
+    <p class="job-price-line"><span class="strong number">{{ price|rupees }}</span>, about {{ minutes|duration }}</p>
+  </div>
+  {% if can_book %}<a class="btn {{ 'btn-primary' if main else 'btn-quiet' }}" href="{{ url_for('customer.book', service_id=service.id, package=package) }}">Book<span class="visually-hidden"> {{ name }}</span></a>{% endif %}
+</li>
 {% endmacro %}
 {% block content %}
-<h1>{{ service.name }}</h1>
-<p class="lead-text">{{ service.description }}</p>
-
-<section class="section">
-  <h2>Prices</h2>
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead><tr><th scope="col">Job</th><th scope="col">What you get</th><th scope="col">Time</th><th scope="col">Price</th><th scope="col"><span class="visually-hidden">Book</span></th></tr></thead>
-      <tbody>
-        <tr>
-          <td class="row-title"><strong>{{ service.visit_name }}</strong></td>
-          <td data-label="What you get">{{ service.visit_description }}</td>
-          <td data-label="Time" class="number">{{ service.duration_minutes|duration }}</td>
-          <td data-label="Price" class="number">{{ service.base_price|rupees }}</td>
-          <td class="row-actions">{{ book(style='btn-primary', about=service.visit_name) }}</td>
-        </tr>
-        {% for package in service.active_packages %}
-        <tr>
-          <td class="row-title"><strong>{{ package.name }}</strong></td>
-          <td data-label="What you get">{{ package.description }}</td>
-          <td data-label="Time" class="number">{{ package.duration_minutes|duration }}</td>
-          <td data-label="Price" class="number">{{ package.price|rupees }}</td>
-          <td class="row-actions">{{ book(package=package.id, about=package.name) }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<a class="back-link" href="{{ url_for('public.services') }}">{{ icon('chevron-left') }}All services</a>
+<div class="service-top">
+  <div>
+    <h1>{{ service.name }}</h1>
+    <p class="lead-text">{{ service.description }}</p>
+    <p>{{ stars(rating[0], rating[1]) }}</p>
+    <h2 class="h3 mt-4">Every booking includes</h2>
+    <ul class="check-list plain-list">
+      {% for point in service.included_points %}<li>{{ icon('check-lg') }}<span>{{ point }}</span></li>{% endfor %}
+      <li>{{ icon('check-lg') }}<span>A professional whose documents we have checked</span></li>
+    </ul>
   </div>
-</section>
+  {{ photo(service.icon, lazy=false) }}
+</div>
+
+<div class="split section">
+  <section>
+    <h2>Choose a job</h2>
+    <ul class="job-list card-box plain-list">
+      {{ job(service.visit_name, service.visit_description, service.duration_minutes, service.base_price, main=true) }}
+      {% for package in service.active_packages %}
+      {{ job(package.name, package.description, package.duration_minutes, package.price, package.id) }}
+      {% endfor %}
+    </ul>
+  </section>
+  <section>
+    <h2>What customers say</h2>
+    <div class="card-box">
+      {% for review in reviews %}
+      <article class="review">
+        {{ stars(review.rating) }}
+        <p>{{ review.remarks }}</p>
+        <p class="muted">{{ review.request.customer.full_name.split(' ')[0] }}, about {{ review.professional.full_name }}</p>
+      </article>
+      {% else %}
+      <p>No reviews yet.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
 
 <section class="section">
-  <h2>Professionals{% if pin %}, nearest to {{ pin }} first{% endif %}</h2>
+  <div class="section-head">
+    <h2>{{ 'Professionals near %s' % pin if pin else 'Professionals in every area' }}</h2>
+    {% if pin %}<a href="{{ url_for('public.service', service_id=service.id, pin='') }}">Show every area</a>{% endif %}
+  </div>
   {% if professionals %}
-  <div class="table-wrap">
-    <table class="data-table">
-      <thead><tr><th scope="col">Name</th><th scope="col">Rating</th><th scope="col">Experience</th><th scope="col">Based in</th><th scope="col"><span class="visually-hidden">Book</span></th></tr></thead>
-      <tbody>
-        {% for row in professionals %}
-        {% set person = row.professional %}
-        <tr>
-          <td class="row-title"><a href="{{ url_for('public.professional', professional_id=person.id) }}">{{ person.full_name }}</a></td>
-          <td data-label="Rating"><span>{{ stars(row.rating, row.review_count) }}</span></td>
-          <td data-label="Experience">{{ person.experience_years }} year{{ '' if person.experience_years == 1 else 's' }}</td>
-          <td data-label="Based in">{{ person.city }}, {{ person.pin_code }}</td>
-          <td class="row-actions">{{ book(person=person.id, label='Ask for ' ~ person.full_name.split(' ')[0]) }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="card-grid">
+    {% for row in professionals %}
+    {% set person = row.professional %}
+    <article class="card-box person-card">
+      <div class="person">
+        {{ avatar(person) }}
+        <div><h3 class="mb-0"><a href="{{ url_for('public.professional', professional_id=person.id) }}">{{ person.full_name }}</a></h3><span class="muted">{{ person.city }}, {{ person.experience_years }} year{{ '' if person.experience_years == 1 else 's' }} of work</span></div>
+      </div>
+      <p>{{ stars(row.rating, row.review_count) }}</p>
+      {% if can_book %}<a class="btn btn-quiet" href="{{ url_for('customer.book', service_id=service.id, professional=person.id) }}">Book {{ person.full_name.split(' ')[0] }}</a>{% endif %}
+    </article>
+    {% endfor %}
   </div>
   {% else %}
-  <p class="empty">No approved professional offers this yet. You can still send a request, and the first one to join will see it.</p>
+  <p class="empty">Nobody offers {{ service.name }} near {{ pin }} yet.</p>
   {% endif %}
 </section>
 {% endblock %}

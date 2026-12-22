@@ -486,15 +486,28 @@ NOTES = [
 # rating, remarks
 REVIEWS = [
     (5, "On time, tidy, and explained what had gone wrong."),
-    (5, "Fixed in half an hour. Would book again."),
+    (5, "Fixed in half an hour. I had been putting it off for months."),
     (4, "Good work. Arrived a little late but called ahead."),
     (5, "Very careful with the furniture."),
     (4, "Did what was asked at the price shown."),
     (3, "The job is done, but I had to ask for the mess to be cleared."),
     (5, "Patient with my many questions."),
     (4, ""),
+    (5, "My mother was home alone and felt completely at ease."),
+    (5, "Told me I did not need the bigger repair. Honest."),
+    (4, "Neat finish. Took longer than planned."),
     (2, "Had to come back a second time to finish."),
     (5, ""),
+    (5, "Took shoes off at the door without being asked."),
+    (4, "Knew the building's old wiring and pipes well."),
+    (5, "Third time I have booked. Same good work each time."),
+    (5, "Showed me the old part and why it had failed."),
+    (3, "Fine work, though communication could be better."),
+    (5, "Quick, polite, and left the place cleaner than before."),
+    (4, "Fair price and no surprises."),
+    (5, "Came prepared, so there was no second trip to the shop."),
+    (1, "Did not finish the job and I had to call someone else."),
+    (5, "Gave me tips so it does not happen again."),
 ]
 
 

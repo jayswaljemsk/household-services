@@ -1,53 +1,71 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon %}
-{% block title %}Help at home, A to Z{% endblock %}
+{% from "_macros.html" import avatar, icon, photo, search_form, service_card, stars %}
+{% block title %}Trusted help for every corner of your home{% endblock %}
 {% block full_width %}
 <div class="opening">
   <div class="page">
-    <h1>Help at home, from A to Z</h1>
-    <p>Every professional here has had their documents checked before taking a job.</p>
-    <form class="search-bar" action="{{ url_for('public.services') }}" role="search">
-      <div>
-        <label class="form-label" for="q">What needs doing?</label>
-        <input class="form-control" id="q" name="q" type="search" maxlength="80" placeholder="Leaking tap">
+    <div>
+      <h1>Trusted help for every corner of your home</h1>
+      <p class="lead-text mb-4">Checked professionals near you, clear prices, and a time that suits you.</p>
+      {{ search_form(pin=pin, hint='Leaking tap, haircut, deep clean') }}
+      {% if popular %}
+      <div class="chips mt-4" aria-label="Popular jobs">
+        {% for job in popular %}
+        <a class="chip" href="{{ url_for('public.service', service_id=job.service_id) }}">{{ job.name }}</a>
+        {% endfor %}
       </div>
-      <div>
-        <label class="form-label" for="pin">PIN code</label>
-        <input class="form-control" id="pin" name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" title="6 digits" autocomplete="postal-code" placeholder="600036">
-      </div>
-      <button type="submit" class="btn btn-primary">{{ icon('search') }}Search</button>
-    </form>
+      {% endif %}
+    </div>
+    <img class="opening-photo" src="{{ url_for('static', filename='img/photos/hero.webp') }}" alt="A man fits a window frame with a cordless drill" width="1200" height="900">
   </div>
 </div>
 {% endblock %}
 {% block content %}
-<ul class="letters plain-list" aria-label="Services by first letter">
-  {% for letter, group in by_letter.items() %}
-  <li>{% if group %}<a href="#letter-{{ letter }}" aria-label="{{ letter }}, {{ group|length }} service{{ '' if group|length == 1 else 's' }}">{{ letter }}</a>{% else %}<span aria-hidden="true">{{ letter }}</span>{% endif %}</li>
-  {% endfor %}
-</ul>
-<h2 class="visually-hidden">All services</h2>
-<div class="directory mt-4">
-  {% for letter, group in by_letter.items() if group %}
-  <section class="directory-letter" id="letter-{{ letter }}">
-    <h3>{{ letter }}</h3>
-    <ul class="entry-list plain-list">
-      {% for service in group %}
-      <li><a class="entry" href="{{ url_for('public.service', service_id=service.id) }}">
-        <strong>{{ service.name }}</strong><span class="number">from {{ service.base_price|rupees }}</span>
-        <span class="muted">{{ service.description }}</span>
-      </a></li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% else %}
-  <p class="empty">No services have been added yet.</p>
-  {% endfor %}
-</div>
+<section class="section">
+  <div class="section-head">
+    <h2>What do you need?</h2>
+    <a href="{{ url_for('public.services') }}">Search all services</a>
+  </div>
+  <div class="photo-grid">
+    {% for service in services %}{{ service_card(service) }}{% else %}<p class="empty">No services have been added yet.</p>{% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <h2>How it works</h2>
+  <ol class="steps-list plain-list">
+    <li><h3>Pick a job and a time</h3><p>You see the price before you book, and only times when someone near you is free.</p></li>
+    <li><h3>Share your code at the door</h3><p>Work starts when the professional has your 4-digit code, so you know the right person came.</p></li>
+    <li><h3>Pay when it is done</h3><p>Nothing is charged before the job is finished. Then leave a review for the next person.</p></li>
+  </ol>
+</section>
+
+{% if best %}
+<section class="section">
+  <h2>Well reviewed by customers</h2>
+  <div class="card-grid">
+    {% for row, reviews in best %}
+    {% set person = row.professional %}
+    <article class="card-box person-card">
+      <div class="person">
+        {{ avatar(person) }}
+        <div><h3 class="mb-0"><a href="{{ url_for('public.professional', professional_id=person.id) }}">{{ person.full_name }}</a></h3><span class="muted">{{ person.service.name }}, {{ person.city }}</span></div>
+      </div>
+      <p>{{ stars(row.rating, row.review_count) }}</p>
+      {% if reviews %}<p class="quote">“{{ reviews[0].remarks }}”</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% if not current_user.is_authenticated %}
-<div class="section panel section-head">
-  <p class="mb-0"><strong>Good at one of these?</strong> Send your certificate and start taking jobs once it is checked.</p>
-  <a class="btn btn-quiet" href="{{ url_for('auth.register_professional') }}">Register as a professional</a>
-</div>
+<section class="section band">
+  <div>
+    <h2>Good with your hands?</h2>
+    <p>Send us your certificate, choose your working days, and take jobs near you.</p>
+  </div>
+  <a class="btn" href="{{ url_for('auth.register_professional') }}">Work with us</a>
+</section>
 {% endif %}
 {% endblock %}
