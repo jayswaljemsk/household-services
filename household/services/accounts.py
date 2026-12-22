@@ -23,6 +23,7 @@ from ..models import (
 )
 from . import lifecycle
 from .documents import CheckedFile
+from .notifications import notify
 
 MAX_FAILED_LOGINS = 8
 LOGIN_WINDOW = timedelta(minutes=15)
@@ -164,6 +165,12 @@ def review_professional(professional: Professional, *, approve: bool, note: str 
     professional.approval = Approval.APPROVED if approve else Approval.REJECTED
     professional.approval_note = note or None
     professional.reviewed_at = utcnow()
+    result = (
+        "Your documents are approved. You can take jobs now"
+        if approve
+        else f"Your documents need another look: {note}"
+    )
+    notify(professional.user, result)
     db.session.commit()
 
 
