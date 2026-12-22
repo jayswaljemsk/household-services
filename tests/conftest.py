@@ -52,6 +52,9 @@ def app(tmp_path):
             "SECRET_KEY": "only for tests",
             "SQLALCHEMY_DATABASE_URI": f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
             "WTF_CSRF_ENABLED": False,
+            "DEMO_MODE": False,
+            "DEMO_PASSWORD": PASSWORD,
+            "CRON_SECRET": "",
         }
     )
     app.test_client_class = SeparateRequests
