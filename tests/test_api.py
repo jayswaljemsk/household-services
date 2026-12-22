@@ -42,6 +42,7 @@ def test_errors_are_json(client, world):
 
 def test_a_customer_books_through_the_api(world):
     customer = world.customer()
+    world.professional()
     client = world.sign_in(customer)
     response = client.post("/api/v1/requests", json=body(world, notes="Drips"))
     assert response.status_code == 201
@@ -52,6 +53,7 @@ def test_a_customer_books_through_the_api(world):
 
 
 def test_api_bookings_follow_the_same_rules(world):
+    world.professional()
     client = world.sign_in(world.customer())
     bad = [
         body(world, scheduled_date="2020-01-01"),

@@ -1,6 +1,6 @@
 """A service request from booking to payment."""
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 from conftest import text_of
@@ -10,7 +10,7 @@ from household.clock import today
 from household.errors import InvalidInput, NotFound, ServiceError
 from household.extensions import db
 from household.models import Approval, ServiceRequest, Status
-from household.services import accounts, lifecycle
+from household.services import accounts, availability, lifecycle
 
 CARD = {
     "card_name": "Asha",
@@ -49,6 +49,7 @@ def test_the_whole_journey_through_the_pages(world):
     assert world.reload(request).status == Status.ASSIGNED
     assert professional.phone in buyer.get(page).text
 
+    world.move_to_today(request)
     buyer.post(f"{page}/close")
     request = world.reload(request)
     assert request.status == Status.CLOSED
@@ -73,7 +74,7 @@ def test_the_whole_journey_through_the_pages(world):
     ("changes", "message"),
     [
         ({"scheduled_date": (today() - timedelta(days=1)).isoformat()}, "today or a later date"),
-        ({"scheduled_date": (today() + timedelta(days=61)).isoformat()}, "60 days ahead"),
+        ({"scheduled_date": (today() + timedelta(days=14)).isoformat()}, "14 days ahead"),
         ({"scheduled_date": ""}, "required"),
         ({"slot": "midnight"}, "Not a valid choice"),
         ({"pin_code": "abc"}, "6-digit"),
@@ -84,6 +85,7 @@ def test_the_whole_journey_through_the_pages(world):
 )
 def test_booking_checks_each_field(world, changes, message):
     customer = world.customer()
+    world.professional()
     response = world.sign_in(customer).post(
         f"/customer/book/{world.plumbing.id}", data=booking(**changes)
     )
@@ -92,19 +94,77 @@ def test_booking_checks_each_field(world, changes, message):
 
 
 def test_a_package_from_another_service_is_refused(world):
-    with pytest.raises(InvalidInput):
-        world.request(world.customer(), package=world.cleaning.packages[0])
+    world.professional()
+    with pytest.raises(InvalidInput, match="package"):
+        world.book(world.customer(), package=world.cleaning.packages[0])
 
 
-@pytest.mark.parametrize("problem", ["pending", "blocked", "other service"])
+@pytest.mark.parametrize("problem", ["pending", "blocked", "other service", "far away"])
 def test_only_available_professionals_can_be_asked_for(world, problem):
-    service = world.cleaning if problem == "other service" else world.plumbing
-    approval = Approval.PENDING if problem == "pending" else Approval.APPROVED
-    professional = world.professional(service=service, approval=approval)
+    world.professional("sunil")  # someone else could come, but was not asked for
+    professional = world.professional(
+        service=world.cleaning if problem == "other service" else world.plumbing,
+        approval=Approval.PENDING if problem == "pending" else Approval.APPROVED,
+        pin_code="560001" if problem == "far away" else "600020",
+    )
     if problem == "blocked":
         accounts.block(professional.user, "Poor reviews", by=world.admin())
-    with pytest.raises(InvalidInput):
-        world.request(world.customer(), professional=professional)
+    with pytest.raises(InvalidInput, match="in your area"):
+        world.book(world.customer(), professional=professional)
+
+
+def test_nobody_can_book_where_nobody_works(world):
+    world.professional(pin_code="560001")
+    with pytest.raises(InvalidInput, match="Nobody offers Plumbing near 600036"):
+        world.book(world.customer())
+
+
+def test_professionals_only_see_requests_from_their_district(world):
+    here, there = world.professional("ravi"), world.professional("sunil", pin_code="560001")
+    request = world.request(world.customer(pin_code="600036"))
+    assert "Plumbing visit" in world.sign_in(here).get("/professional/").text
+    assert "Plumbing visit" not in world.sign_in(there).get("/professional/").text
+    with pytest.raises(NotFound):
+        lifecycle.accept(request, there)
+
+
+def test_a_professional_cannot_be_in_two_places(world):
+    ravi = world.professional()
+    world.assigned(world.customer("asha"), ravi)
+    second = world.request(world.customer("bela"))
+    with pytest.raises(ServiceError, match="already have a job"):
+        lifecycle.accept(second, ravi)
+    with pytest.raises(InvalidInput, match="Ravi is not free"):
+        world.book(world.customer("chitra"), professional=ravi)
+    lifecycle.accept(world.request(world.customer("dev"), slot="evening"), ravi)
+
+
+def test_a_slot_is_open_while_someone_is_free(world):
+    ravi, sunil = world.professional("ravi"), world.professional("sunil")
+    day = today() + timedelta(days=2)
+    world.assigned(world.customer("asha"), ravi)
+    assert availability.is_open([ravi, sunil], day, "morning")
+    assert not availability.is_open([ravi], day, "morning")
+    world.assigned(world.customer("bela"), sunil)
+    assert not availability.is_open([ravi, sunil], day, "morning")
+
+
+def test_days_off_cannot_be_booked(world):
+    ravi = world.professional()
+    day = today() + timedelta(days=2)
+    ravi.working_days = "".join("0" if n == day.weekday() else "1" for n in range(7))
+    db.session.commit()
+    with pytest.raises(InvalidInput, match="not free"):
+        world.book(world.customer(), day=day)
+    world.book(world.customer("bela"), day=day + timedelta(days=1))
+
+
+@pytest.mark.parametrize(("hour", "left"), [(7, 3), (9, 2), (13, 1), (16, 0), (22, 0)])
+def test_slots_that_have_started_are_gone(world, monkeypatch, hour, left):
+    ravi = world.professional()
+    clock = datetime.combine(today(), time(hour))
+    monkeypatch.setattr(availability, "now", lambda: clock)
+    assert len(availability.open_slots([ravi])[today()]) == left
 
 
 def test_the_first_professional_to_accept_gets_the_job(world):
@@ -175,6 +235,15 @@ def test_a_job_whose_date_has_passed_cannot_be_accepted(world):
         lifecycle.accept(request, world.professional())
 
 
+def test_a_job_cannot_be_closed_before_the_visit(world):
+    customer = world.customer()
+    request = world.assigned(customer, world.professional())
+    with pytest.raises(ServiceError, match="before the day"):
+        lifecycle.close(request, customer.user)
+    world.move_to_today(request)
+    lifecycle.close(request, customer.user)
+
+
 def test_moves_that_are_not_allowed(world):
     customer, professional = world.customer(), world.professional()
     waiting = world.request(customer)
@@ -203,6 +272,7 @@ def test_moves_that_are_not_allowed(world):
 def test_either_side_can_close_the_job(world):
     customer, professional = world.customer(), world.professional()
     request = world.assigned(customer, professional)
+    world.move_to_today(request)
     world.sign_in(professional).post(f"/professional/requests/{request.id}/close")
     assert world.reload(request).status == Status.CLOSED
 
@@ -265,7 +335,7 @@ def test_the_price_does_not_change_after_booking(world):
 
 def test_blocking_a_professional_frees_their_jobs(world):
     customer, ravi = world.customer(), world.professional("ravi")
-    active, done = world.assigned(customer, ravi), world.closed(customer, ravi)
+    active, done = world.assigned(customer, ravi), world.closed(customer, ravi, slot="evening")
     accounts.block(ravi.user, "Poor reviews", by=world.admin())
     active, done = world.reload(active), world.reload(done)
     assert (active.status, active.professional_id) == (Status.REQUESTED, None)

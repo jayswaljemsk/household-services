@@ -121,6 +121,7 @@ def test_contact_details_are_shared_only_while_the_job_is_on(world):
     assert not is_shown()
     lifecycle.accept(request, professional)
     assert is_shown()
+    world.move_to_today(request)
     lifecycle.close(request, professional.user)
     assert not is_shown()
 
