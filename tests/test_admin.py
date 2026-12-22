@@ -10,6 +10,9 @@ from household.services import accounts, catalogue, lifecycle
 SERVICE = {
     "name": "Painting",
     "description": "Walls and ceilings, painted neatly",
+    "visit_name": "Touch-up visit",
+    "visit_description": "Small marks painted over",
+    "includes": "Floors covered",
     "base_price": 800,
     "duration_minutes": 240,
     "icon": "brush",
@@ -123,7 +126,7 @@ def test_packages_can_be_added_changed_and_deleted(world, admin):
         ("professionals", "ravi", "Ravi"),
         ("professionals", "plumb", "Ravi"),
         ("customers", "600036", "Asha"),
-        ("requests", "requested", "Plumbing: standard visit"),
+        ("requests", "requested", "Plumbing visit"),
         ("services", "clean", "Home cleaning"),
     ],
 )

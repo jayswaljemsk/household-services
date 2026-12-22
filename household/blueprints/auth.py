@@ -97,13 +97,20 @@ def register_professional():
     return render_template("auth/register_professional.html", form=form)
 
 
+def _profile_form(**kwargs):
+    profile = current_user.profile
+    if current_user.is_customer:
+        return CustomerProfileForm(obj=profile, **kwargs)
+    days = [n for n, works in enumerate(profile.working_days) if works == "1"]
+    return ProfessionalProfileForm(obj=profile, days=days, **kwargs)
+
+
 @bp.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
     if current_user.is_admin:
         return render_template("auth/profile.html", form=None, password_form=PasswordForm())
-    form_class = CustomerProfileForm if current_user.is_customer else ProfessionalProfileForm
-    form = form_class(obj=current_user.profile)
+    form = _profile_form()
     if form.validate_on_submit():
         accounts.update_profile(current_user, **form.details())
         flash("Your profile is saved.", "success")
@@ -124,10 +131,7 @@ def change_password():
             login_user(current_user._get_current_object())
             flash("Your password is changed. Other devices are signed out.", "success")
             return redirect(url_for("auth.profile"))
-    profile_form = None
-    if not current_user.is_admin:
-        form_class = CustomerProfileForm if current_user.is_customer else ProfessionalProfileForm
-        profile_form = form_class(formdata=None, obj=current_user.profile)
+    profile_form = None if current_user.is_admin else _profile_form(formdata=None)
     return render_template("auth/profile.html", form=profile_form, password_form=form), 400
 
 

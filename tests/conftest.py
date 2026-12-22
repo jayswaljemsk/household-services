@@ -79,7 +79,13 @@ class World:
 
     def service(self, name, price=250):
         service = Service(
-            name=name, description=f"All kinds of {name}", base_price=price, duration_minutes=45
+            name=name,
+            description=f"All kinds of {name}",
+            visit_name=f"{name} visit",
+            visit_description="Someone comes and gets it done",
+            includes="Tools\nTidying up",
+            base_price=price,
+            duration_minutes=45,
         )
         service.packages = [
             Package(name=f"{name} plus", description="More work", price=900, duration_minutes=90)
@@ -122,6 +128,7 @@ class World:
             pin_code=pin_code,
             experience_years=5,
             description="Careful and quick",
+            working_days="1111111",
             approval=approval,
         )
         if document:
@@ -135,27 +142,57 @@ class World:
     def admin(self):
         return save_admin("boss@example.com", PASSWORD)
 
-    def request(self, customer, service=None, professional=None, package=None, days=2):
+    def book(self, customer, service=None, professional=None, package=None, day=None, **changes):
+        """Book the way the site does, with every rule applied."""
+        details = {
+            "scheduled_date": day or today() + timedelta(days=2),
+            "slot": "morning",
+            "address": customer.address,
+            "city": customer.city,
+            "pin_code": customer.pin_code,
+            "notes": "The tap drips",
+            **changes,
+        }
         return lifecycle.create(
             customer,
             service_id=(service or self.plumbing).id,
             package_id=package.id if package else None,
             professional_id=professional.id if professional else None,
+            **details,
+        )
+
+    def request(self, customer, service=None, professional=None, days=2, slot="morning"):
+        """A request that is simply there, whoever is available."""
+        service = service or self.plumbing
+        request = ServiceRequest(
+            customer=customer,
+            service=service,
+            professional=professional,
             scheduled_date=today() + timedelta(days=days),
-            slot="morning",
+            slot=slot,
             address=customer.address,
             city=customer.city,
             pin_code=customer.pin_code,
+            price=service.base_price,
             notes="The tap drips",
         )
+        db.session.add(request)
+        db.session.commit()
+        return request
 
-    def assigned(self, customer, professional):
-        request = self.request(customer)
+    def assigned(self, customer, professional, **when):
+        request = self.request(customer, **when)
         lifecycle.accept(request, professional)
         return request
 
-    def closed(self, customer, professional):
-        request = self.assigned(customer, professional)
+    def move_to_today(self, request):
+        """Skip ahead to the day of the visit."""
+        request.scheduled_date = today()
+        db.session.commit()
+
+    def closed(self, customer, professional, **when):
+        request = self.assigned(customer, professional, **when)
+        self.move_to_today(request)
         lifecycle.close(request, customer.user)
         return request
 

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import field %}
+{% from "_macros.html" import day_boxes, field %}
 {% block title %}Your profile{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 {% block content %}
@@ -18,6 +18,7 @@
   {% if current_user.is_professional %}
   {{ field(form.experience_years) }}
   {{ field(form.description) }}
+  {{ day_boxes(form.days) }}
   {% endif %}
   <button type="submit" class="btn btn-primary">Save profile</button>
 </form>

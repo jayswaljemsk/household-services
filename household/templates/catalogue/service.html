@@ -18,11 +18,11 @@
       <thead><tr><th scope="col">Job</th><th scope="col">What you get</th><th scope="col">Time</th><th scope="col">Price</th><th scope="col"><span class="visually-hidden">Book</span></th></tr></thead>
       <tbody>
         <tr>
-          <td class="row-title"><strong>Standard visit</strong></td>
-          <td data-label="What you get">Someone comes to look, and fixes small things on the spot.</td>
+          <td class="row-title"><strong>{{ service.visit_name }}</strong></td>
+          <td data-label="What you get">{{ service.visit_description }}</td>
           <td data-label="Time" class="number">{{ service.duration_minutes|duration }}</td>
           <td data-label="Price" class="number">{{ service.base_price|rupees }}</td>
-          <td class="row-actions">{{ book(style='btn-primary', about='a standard visit') }}</td>
+          <td class="row-actions">{{ book(style='btn-primary', about=service.visit_name) }}</td>
         </tr>
         {% for package in service.active_packages %}
         <tr>

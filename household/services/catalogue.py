@@ -15,6 +15,7 @@ from ..models import (
     ServiceRequest,
     User,
 )
+from .availability import can_take_jobs, in_district
 
 
 def like(text: str) -> str:
@@ -28,15 +29,6 @@ def matches(text: str, *columns):
 
 
 # --- Reading ----------------------------------------------------------------------------
-
-
-def _available():
-    """SQL condition: approved and not blocked."""
-    return (
-        (Professional.approval == Approval.APPROVED)
-        & (Professional.user_id == User.id)
-        & User.is_blocked.is_(False)
-    )
 
 
 def get_service(service_id: int, *, active_only: bool = True) -> Service:
@@ -59,14 +51,13 @@ def search_services(text: str = "", pin_code: str = "") -> list[Service]:
         )
     if pin_code:
         query = query.where(
-            Service.id.in_(select(Professional.service_id).where(_available(), near(pin_code)))
+            Service.id.in_(
+                select(Professional.service_id).where(
+                    can_take_jobs(), in_district(Professional.pin_code, pin_code)
+                )
+            )
         )
     return list(db.session.scalars(query))
-
-
-def near(pin_code: str):
-    """The first three digits of an Indian PIN code name its sorting district."""
-    return Professional.pin_code.startswith(pin_code[:3], autoescape=True)
 
 
 @dataclass(frozen=True)
@@ -89,14 +80,14 @@ def _rated(rows) -> list[RatedProfessional]:
 
 
 def professionals_for(service_id: int | None = None, pin_code: str = "") -> list[RatedProfessional]:
-    """Available professionals: nearby first when a PIN code is given, then the best rated."""
-    query = _rated_query().where(_available())
+    """Available professionals, best rated first. With a PIN code, only those who cover it."""
+    query = _rated_query().where(can_take_jobs())
     if service_id:
         query = query.where(Professional.service_id == service_id)
-    order = [func.coalesce(func.avg(Review.rating), 0).desc(), Professional.full_name]
     if pin_code:
-        order.insert(0, case((near(pin_code), 0), else_=1))
-    return _rated(db.session.execute(query.order_by(*order)))
+        query = query.where(in_district(Professional.pin_code, pin_code))
+    best_first = func.coalesce(func.avg(Review.rating), 0).desc()
+    return _rated(db.session.execute(query.order_by(best_first, Professional.full_name)))
 
 
 def all_professionals(text: str = "", approval: str = "") -> list[RatedProfessional]:
@@ -125,7 +116,7 @@ def all_professionals(text: str = "", approval: str = "") -> list[RatedProfessio
 
 def get_available_professional(professional_id: int) -> RatedProfessional:
     rows = db.session.execute(
-        _rated_query().where(_available(), Professional.id == professional_id)
+        _rated_query().where(can_take_jobs(), Professional.id == professional_id)
     )
     found = _rated(rows)
     if not found:

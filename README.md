@@ -11,7 +11,7 @@ made up and resets every night.
 ## What it does
 
 **Customers** search services by name or PIN code, compare professionals by rating, and book a
-standard visit or a fixed-price package. They can ask for one professional by name or let anyone
+basic visit or a fixed-price package. They can ask for one professional by name or let anyone
 take the job. They can change or cancel a request, close the job, leave a review, and pay on a
 pretend payment page.
 
@@ -176,7 +176,7 @@ erDiagram
     service_requests {
         int id PK
         int service_id FK
-        int package_id FK "empty for a standard visit"
+        int package_id FK "empty for the basic visit"
         int customer_id FK
         int professional_id FK "empty while open to all"
         string status
@@ -260,7 +260,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-139 tests cover sign-in, access between roles and between users, the request lifecycle, validation,
+151 tests cover sign-in, access between roles and between users, the request lifecycle, validation,
 the API and the demo data. One of them follows every link as each role. GitHub runs them on both
 SQLite and Postgres for every pull request.
 

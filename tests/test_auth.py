@@ -26,6 +26,7 @@ def professional_form(world, **changes):
         "service_id": world.plumbing.id,
         "experience_years": 3,
         "description": "I fix taps, drains and tanks.",
+        "days": [0, 1, 2],
         "document": upload(),
         **changes,
     }
@@ -50,6 +51,7 @@ def test_professional_waits_for_approval(client, world):
     client.post("/register/professional", data=professional_form(world))
     person = accounts.find_by_email(CUSTOMER["email"]).professional
     assert person.approval == Approval.PENDING
+    assert person.working_days == "1110000"
     assert person.document.data == PDF
     assert "being checked" in client.get("/professional/").text
     assert client.get("/professional/search").location == "/professional/"

@@ -10,6 +10,9 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ field(form.name) }}
     {{ field(form.description) }}
+    {{ field(form.visit_name) }}
+    {{ field(form.visit_description) }}
+    {{ field(form.includes) }}
     <div class="row">
       <div class="col-sm-4">{{ field(form.base_price) }}</div>
       <div class="col-sm-4">{{ field(form.duration_minutes) }}</div>
@@ -33,7 +36,7 @@
       {% endif %}
     </div>
     {% else %}
-    <p class="empty mt-3">No packages yet. Customers can still book a standard visit at the base price.</p>
+    <p class="empty mt-3">No packages yet. Customers can still book the basic visit.</p>
     {% endfor %}
   </section>
   {% endif %}

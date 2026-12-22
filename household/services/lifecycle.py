@@ -4,8 +4,9 @@
     requested --reject--> rejected --reopen--> requested
     requested or assigned --cancel--> cancelled
 
-An open request can be accepted by any approved professional in that service. A customer may
-instead ask for one professional by name; only then does saying no make it `rejected`.
+An open request can be accepted by any approved professional in that service and area who is
+free at that time. A customer may instead ask for one professional by name; only then does
+saying no make it `rejected`.
 Every function checks that the person acting is allowed to touch this request.
 """
 
@@ -13,6 +14,7 @@ import secrets
 from datetime import date
 
 from sqlalchemy import and_, exists, or_, select, update
+from sqlalchemy.exc import IntegrityError
 
 from ..clock import today, utcnow
 from ..errors import InvalidInput, NotFound, ServiceError
@@ -30,6 +32,7 @@ from ..models import (
     Status,
     User,
 )
+from . import availability
 
 OPEN_STATUSES = (Status.REQUESTED, Status.ASSIGNED)
 DECLINED_TEST_CARD = "4000000000000002"
@@ -46,11 +49,13 @@ def open_to(professional: Professional):
     )
     return and_(
         ServiceRequest.status == Status.REQUESTED,
+        ServiceRequest.scheduled_date >= today(),
         or_(
             ServiceRequest.professional_id == professional.id,
             and_(
                 ServiceRequest.professional_id.is_(None),
                 ServiceRequest.service_id == professional.service_id,
+                availability.in_district(ServiceRequest.pin_code, professional.pin_code),
                 ~declined,
             ),
         ),
@@ -125,25 +130,34 @@ def _require_can_answer(request: ServiceRequest, professional: Professional) -> 
     if not professional.is_approved:
         raise ServiceError("Your account must be approved before you can take requests.")
     asked_directly = request.professional_id == professional.id
-    open_in_trade = (
-        request.professional_id is None and request.service_id == professional.service_id
+    open_to_them = (
+        request.professional_id is None
+        and request.service_id == professional.service_id
+        and availability.district(request.pin_code) == availability.district(professional.pin_code)
     )
-    if not (asked_directly or open_in_trade):
+    if not (asked_directly or open_to_them):
         raise NotFound
 
 
-def _find_professional(professional_id: int | None, service_id: int) -> Professional | None:
-    if not professional_id:
-        return None
-    professional = db.session.get(Professional, professional_id)
-    if (
-        not professional
-        or professional.service_id != service_id
-        or not professional.is_approved
-        or professional.user.is_blocked
-    ):
-        raise InvalidInput("That professional is not available for this service.")
-    return professional
+def _who_could_come(
+    service: Service, pin_code: str, professional_id: int | None
+) -> list[Professional]:
+    """The professionals who cover this address, or only the one asked for by name."""
+    people = availability.covering(service.id, pin_code)
+    if professional_id:
+        people = [p for p in people if p.id == professional_id]
+        if not people:
+            raise InvalidInput("That professional does not take this service in your area.")
+    if not people:
+        raise InvalidInput(f"Nobody offers {service.name} near {pin_code} yet.")
+    return people
+
+
+def _check_time(people: list[Professional], day: date, slot: str, *, ignore: int = 0) -> None:
+    if availability.is_open(people, day, slot, ignore=ignore):
+        return
+    who = f"{people[0].full_name} is not" if len(people) == 1 else "Nobody is"
+    raise InvalidInput(f"{who} free then. Pick another time.")
 
 
 # --- Customer actions -------------------------------------------------------------------
@@ -168,7 +182,9 @@ def create(
     package = db.session.get(Package, package_id) if package_id else None
     if package_id and (not package or package.service_id != service.id or not package.is_active):
         raise InvalidInput("That package is not available.")
-    professional = _find_professional(professional_id, service.id)
+    people = _who_could_come(service, pin_code, professional_id)
+    _check_time(people, scheduled_date, slot)
+    professional = people[0] if professional_id else None
 
     request = ServiceRequest(
         customer=customer,
@@ -193,6 +209,8 @@ def create(
 
 def edit(request: ServiceRequest, customer: Customer, **changes) -> None:
     _require_owner(request, customer)
+    people = _who_could_come(request.service, changes["pin_code"], request.professional_id)
+    _check_time(people, changes["scheduled_date"], changes["slot"])
     _move(
         request,
         start=(Status.REQUESTED,),
@@ -281,13 +299,17 @@ def accept(request: ServiceRequest, professional: Professional) -> None:
     _require_can_answer(request, professional)
     if request.scheduled_date < today():
         raise ServiceError("The date has passed. The customer needs to pick a new one.")
-    _move(
-        request,
-        start=(Status.REQUESTED,),
-        conflict="This request has already been taken or withdrawn.",
-        status=Status.ASSIGNED,
-        professional_id=professional.id,
-    )
+    try:
+        _move(
+            request,
+            start=(Status.REQUESTED,),
+            conflict="This request has already been taken or withdrawn.",
+            status=Status.ASSIGNED,
+            professional_id=professional.id,
+        )
+    except IntegrityError as error:
+        db.session.rollback()
+        raise ServiceError("You already have a job at that time.") from error
     _log(request, professional.user, f"{professional.full_name} accepted the job")
     db.session.commit()
 
@@ -321,6 +343,8 @@ def close(request: ServiceRequest, user: User) -> None:
     is_professional = user.professional and request.professional_id == user.professional.id
     if not (is_customer or is_professional):
         raise NotFound
+    if request.scheduled_date > today():
+        raise ServiceError("This job cannot be closed before the day of the visit.")
     _move(
         request,
         start=(Status.ASSIGNED,),
