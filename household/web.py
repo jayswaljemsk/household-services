@@ -10,6 +10,7 @@ from werkzeug.exceptions import HTTPException
 from .clock import to_ist, today
 from .errors import NotFound, ServiceError
 from .extensions import db
+from .seed import DEMO_LOGINS
 
 CONTENT_SECURITY_POLICY = "; ".join(
     [
@@ -101,6 +102,8 @@ def register(app: Flask) -> None:
     def shared_values():
         return {
             "today": today(),
+            "demo_mode": app.config["DEMO_MODE"],
+            "demo_logins": DEMO_LOGINS,
         }
 
     @app.after_request

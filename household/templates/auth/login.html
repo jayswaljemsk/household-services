@@ -12,4 +12,15 @@
   <button type="submit" class="btn btn-primary">Sign in</button>
 </form>
 <p class="mt-4">New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+{% if demo_mode %}
+<section class="section panel">
+  <h2>Look around with a demo account</h2>
+  <p>Pick one to fill in the form, then sign in. The password for all three is <code>{{ config.DEMO_PASSWORD }}</code></p>
+  <div class="actions">
+    {% for role, email in demo_logins.items() %}
+    <button type="button" class="btn btn-quiet" data-demo-email="{{ email }}" data-demo-password="{{ config.DEMO_PASSWORD }}">{{ role }}</button>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}
