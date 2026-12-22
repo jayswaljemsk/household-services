@@ -31,6 +31,14 @@ def professional_form(world, **changes):
     }
 
 
+def test_customer_registers_and_is_signed_in(client, world):
+    response = client.post("/register/customer", data=CUSTOMER)
+    assert response.location == "/customer/"
+    assert client.get("/customer/").status_code == 200
+    user = accounts.find_by_email("new.person@example.com")
+    assert user.role == "customer"
+
+
 def test_password_is_stored_hashed(client, world):
     client.post("/register/customer", data=CUSTOMER)
     stored = accounts.find_by_email(CUSTOMER["email"]).password_hash
@@ -103,11 +111,56 @@ def test_wrong_password_and_unknown_email_look_the_same(client, world):
     assert message in text_of(unknown)
 
 
+def test_guessing_is_slowed_down(client, world):
+    world.customer()
+    for _ in range(accounts.MAX_FAILED_LOGINS):
+        client.post("/login", data={"email": "asha@example.com", "password": "wrong"})
+    response = client.post("/login", data={"email": "asha@example.com", "password": PASSWORD})
+    assert "Too many failed attempts" in response.text
+    assert client.get("/customer/").status_code == 302
+
+
 def test_a_good_sign_in_clears_failed_attempts(client, world):
     person = world.customer()
     client.post("/login", data={"email": person.user.email, "password": "wrong"})
     world.sign_in(person)
     assert db.session.query(LoginAttempt).count() == 0
+
+
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        ("/customer/summary", "/customer/summary"),
+        ("https://evil.example", "/customer/"),
+        ("//evil.example", "/customer/"),
+        ("/\\evil.example", "/customer/"),
+    ],
+)
+def test_sign_in_only_returns_to_this_site(client, world, target, expected):
+    person = world.customer()
+    response = client.post(
+        "/login",
+        query_string={"next": target},
+        data={"email": person.user.email, "password": PASSWORD},
+    )
+    assert response.location == expected
+
+
+def test_sign_out_needs_a_post(world):
+    client = world.sign_in(world.customer())
+    assert client.get("/logout").status_code == 405
+    client.post("/logout")
+    assert client.get("/customer/").status_code == 302
+
+
+def test_changing_the_password_signs_out_other_devices(world):
+    person = world.customer()
+    here, elsewhere = world.sign_in(person), world.sign_in(person)
+    new = "another horse 7"
+    response = here.post("/profile/password", data={"current": PASSWORD, "new": new, "repeat": new})
+    assert response.status_code == 302
+    assert here.get("/customer/").status_code == 200
+    assert elsewhere.get("/customer/").status_code == 302
 
 
 def test_changing_the_password_needs_the_current_one(world):

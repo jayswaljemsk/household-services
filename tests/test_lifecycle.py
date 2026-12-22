@@ -1,8 +1,12 @@
 """A service request from booking to payment."""
 
+from datetime import timedelta
+
 import pytest
+from conftest import text_of
 from sqlalchemy import update
 
+from household.clock import today
 from household.errors import InvalidInput, NotFound, ServiceError
 from household.extensions import db
 from household.models import ServiceRequest, Status
@@ -14,6 +18,42 @@ CARD = {
     "expiry": "12/40",
     "cvv": "123",
 }
+
+
+def booking(**changes):
+    return {
+        "package_id": 0,
+        "professional_id": 0,
+        "scheduled_date": (today() + timedelta(days=2)).isoformat(),
+        "slot": "evening",
+        "address": "1 Asha Street",
+        "city": "Chennai",
+        "pin_code": "600036",
+        "notes": "Please call first",
+        **changes,
+    }
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"scheduled_date": (today() - timedelta(days=1)).isoformat()}, "today or a later date"),
+        ({"scheduled_date": (today() + timedelta(days=61)).isoformat()}, "60 days ahead"),
+        ({"scheduled_date": ""}, "required"),
+        ({"slot": "midnight"}, "Not a valid choice"),
+        ({"pin_code": "abc"}, "6-digit"),
+        ({"package_id": 999}, "Not a valid choice"),
+        ({"professional_id": 999}, "Not a valid choice"),
+        ({"notes": "x" * 501}, "longer than 500"),
+    ],
+)
+def test_booking_checks_each_field(world, changes, message):
+    customer = world.customer()
+    response = world.sign_in(customer).post(
+        f"/customer/book/{world.plumbing.id}", data=booking(**changes)
+    )
+    assert message in text_of(response)
+    assert customer.requests == []
 
 
 def test_a_package_from_another_service_is_refused(world):
@@ -45,6 +85,32 @@ def test_two_people_acting_at_the_same_moment(app, world):
     with pytest.raises(ServiceError, match="already been taken"):
         lifecycle.accept(request, sunil)
     assert world.reload(request).professional_id == ravi.id
+
+
+def test_a_request_by_name_can_be_rejected_then_offered_to_everyone(world):
+    customer = world.customer()
+    ravi, sunil = world.professional("ravi"), world.professional("sunil")
+    request = world.request(customer, professional=ravi)
+    lifecycle.reject(request, ravi)
+    assert request.status == Status.REJECTED
+
+    world.sign_in(customer).post(f"/customer/requests/{request.id}/reopen")
+    request = world.reload(request)
+    assert (request.status, request.professional_id) == (Status.REQUESTED, None)
+    lifecycle.accept(request, sunil)
+
+
+def test_details_can_be_changed_only_before_someone_accepts(world):
+    customer, professional = world.customer(), world.professional()
+    request = world.request(customer)
+    client = world.sign_in(customer)
+    url = f"/customer/requests/{request.id}/edit"
+    client.post(url, data=booking(notes="Now the sink too"))
+    assert world.reload(request).notes == "Now the sink too"
+
+    lifecycle.accept(request, professional)
+    client.post(url, data=booking(notes="Too late"))
+    assert world.reload(request).notes == "Now the sink too"
 
 
 def test_a_job_whose_date_has_passed_cannot_be_accepted(world):
@@ -85,6 +151,38 @@ def test_a_review_can_be_updated_but_not_doubled(world):
     lifecycle.save_review(request, customer, 4, "Came back and fixed it")
     request = world.reload(request)
     assert (request.review.rating, request.review.remarks) == (4, "Came back and fixed it")
+
+
+@pytest.mark.parametrize("rating", ["0", "6", "", "five"])
+def test_ratings_run_from_one_to_five(world, rating):
+    customer = world.customer()
+    request = world.closed(customer, world.professional())
+    response = world.sign_in(customer).post(
+        f"/customer/requests/{request.id}/review", data={"rating": rating}
+    )
+    assert response.status_code == 400
+    assert world.reload(request).review is None
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"card_number": "4111 1111 1111 1111"}, "never a real card"),
+        ({"card_number": "4000 0000 0000 0002"}, "declined"),
+        ({"card_number": "1234"}, "16 digits"),
+        ({"expiry": "01/20"}, "expired"),
+        ({"expiry": "13/40"}, "Use MM/YY"),
+        ({"cvv": "12"}, "3 digits"),
+    ],
+)
+def test_payment_checks_the_card(world, changes, message):
+    customer = world.customer()
+    request = world.closed(customer, world.professional())
+    response = world.sign_in(customer).post(
+        f"/customer/requests/{request.id}/pay", data={**CARD, **changes}
+    )
+    assert message in response.text
+    assert world.reload(request).payment is None
 
 
 def test_a_job_is_paid_only_once(world):
