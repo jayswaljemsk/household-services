@@ -124,6 +124,41 @@ def get_available_professional(professional_id: int) -> RatedProfessional:
     return found[0]
 
 
+def rating_of_service(service_id: int) -> tuple[float | None, int]:
+    average, number = db.session.execute(
+        select(func.avg(Review.rating), func.count(Review.id))
+        .join(ServiceRequest, ServiceRequest.id == Review.request_id)
+        .where(ServiceRequest.service_id == service_id)
+    ).one()
+    return (round(float(average), 1) if average else None), number
+
+
+def reviews_with_words(limit: int, **which) -> list[Review]:
+    """The newest reviews that say something, for one service_id or professional_id."""
+    query = (
+        select(Review)
+        .join(ServiceRequest, ServiceRequest.id == Review.request_id)
+        .where(Review.remarks != "")
+    )
+    for column, value in which.items():
+        query = query.where(getattr(ServiceRequest, column) == value)
+    return list(db.session.scalars(query.order_by(Review.created_at.desc()).limit(limit)))
+
+
+def popular_jobs(limit: int) -> list[Package]:
+    return list(
+        db.session.scalars(
+            select(Package)
+            .join(ServiceRequest, ServiceRequest.package_id == Package.id)
+            .join(Service, Service.id == Package.service_id)
+            .where(Package.is_active, Service.is_active)
+            .group_by(Package.id)
+            .order_by(func.count(ServiceRequest.id).desc(), Package.id)
+            .limit(limit)
+        )
+    )
+
+
 # --- Admin changes ----------------------------------------------------------------------
 
 

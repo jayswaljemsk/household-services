@@ -26,6 +26,12 @@ def _request_url(request_id: int) -> str:
     return url_for("customer.request_detail", request_id=request_id)
 
 
+@bp.get("/bookings")
+@customer_required
+def bookings():
+    return home()
+
+
 @bp.get("/")
 @customer_required
 def home():

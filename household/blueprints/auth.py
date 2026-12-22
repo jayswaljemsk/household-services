@@ -2,7 +2,17 @@
 
 from io import BytesIO
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
 from flask_login import current_user, login_required, login_user, logout_user
 from wtforms import SelectChoice
 
@@ -19,6 +29,7 @@ from ..forms import (
     ProfessionalRegistrationForm,
 )
 from ..models import Document
+from ..seed import DEMO_LOGINS
 from ..services import accounts, catalogue, documents
 from ..web import attempt, home_url, is_local_path
 
@@ -40,6 +51,18 @@ def login():
             target = request.args.get("next")
             return redirect(target if is_local_path(target) else home_url())
     return render_template("auth/login.html", form=form)
+
+
+@bp.post("/demo/<role>")
+def demo(role):
+    """One click into a demo account, for visitors who want to look around."""
+    email = DEMO_LOGINS.get(role.capitalize())
+    user = accounts.find_by_email(email) if email and current_app.config["DEMO_MODE"] else None
+    if not user:
+        abort(404)
+    logout_user()
+    login_user(user)
+    return redirect(home_url())
 
 
 @bp.post("/logout")
@@ -67,8 +90,9 @@ def register_customer():
             form.email.errors = [str(error)]
         else:
             login_user(user)
-            flash(f"Welcome, {user.display_name}. What do you need done?", "success")
-            return redirect(home_url())
+            flash(f"Welcome, {user.display_name}.", "success")
+            target = request.args.get("next")
+            return redirect(target if is_local_path(target) else home_url())
     return render_template("auth/register_customer.html", form=form)
 
 

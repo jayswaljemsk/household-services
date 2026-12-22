@@ -2,6 +2,38 @@
 <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#{{ name }}"></use></svg>
 {%- endmacro %}
 
+{% macro photo(name, alt='', width=720, height=540, lazy=true) -%}
+<img src="{{ url_for('static', filename='img/photos/' ~ name ~ '.webp') }}" alt="{{ alt }}" width="{{ width }}" height="{{ height }}"{% if lazy %} loading="lazy"{% endif %}>
+{%- endmacro %}
+
+{% macro avatar(person, large=false) -%}
+<span class="avatar avatar-{{ person.id % 4 }}{% if large %} avatar-large{% endif %}" aria-hidden="true">{{ person.full_name|initials }}</span>
+{%- endmacro %}
+
+{% macro service_card(service, pin='') %}
+<a class="photo-card" href="{{ url_for('public.service', service_id=service.id) }}">
+  {{ photo(service.icon) }}
+  <span class="photo-card-text">
+    <strong>{{ service.name }}</strong>
+    <span class="muted">from <span class="number">{{ service.lowest_price|rupees }}</span></span>
+  </span>
+</a>
+{% endmacro %}
+
+{% macro search_form(q='', pin='', label='What needs doing?', hint='') %}
+<form class="search-bar" action="{{ url_for('public.services') }}" role="search">
+  <div>
+    <label class="form-label" for="q">{{ label }}</label>
+    <input class="form-control" id="q" name="q" type="search" maxlength="80" value="{{ q }}"{% if hint %} placeholder="{{ hint }}"{% endif %}>
+  </div>
+  <div>
+    <label class="form-label" for="pin">PIN code</label>
+    <input class="form-control" id="pin" name="pin" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" title="6 digits" autocomplete="postal-code" value="{{ pin }}"{% if hint %} placeholder="600036"{% endif %}>
+  </div>
+  <button type="submit" class="btn btn-primary">{{ icon('search') }}Search</button>
+</form>
+{% endmacro %}
+
 {% macro status(value) -%}
 <span class="status status-{{ value }}">{{ value|capitalize }}</span>
 {%- endmacro %}

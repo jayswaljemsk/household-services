@@ -10,6 +10,7 @@ from werkzeug.exceptions import HTTPException
 from .clock import to_ist, today
 from .errors import NotFound, ServiceError
 from .extensions import db
+from .navigation import main_links, tab_links
 from .seed import DEMO_LOGINS
 from .services.notifications import unread_count
 
@@ -78,6 +79,11 @@ def _duration(minutes: int) -> str:
     return " ".join(part for part in parts if part)
 
 
+def _initials(name: str) -> str:
+    words = name.split()
+    return (words[0][0] + (words[-1][0] if len(words) > 1 else "")).upper()
+
+
 def _wants_json() -> bool:
     return request.path.startswith("/api/")
 
@@ -98,6 +104,7 @@ def register(app: Flask) -> None:
         duration=_duration,
     )
     app.jinja_env.globals.update(home_url=home_url)
+    app.jinja_env.filters["initials"] = _initials
 
     @app.url_defaults
     def add_asset_version(endpoint, values):
@@ -112,6 +119,8 @@ def register(app: Flask) -> None:
             "unread": unread_count(current_user) if current_user.is_authenticated else 0,
             "demo_mode": app.config["DEMO_MODE"],
             "demo_logins": DEMO_LOGINS,
+            "main_links": main_links,
+            "tab_links": tab_links,
         }
 
     @app.after_request

@@ -3,24 +3,18 @@
 {% block title %}Sign in{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 {% block content %}
-<h1>Sign in</h1>
-<p class="lead-text">Customers, professionals and the admin all sign in here.</p>
-<form method="post" class="mt-4" data-login>
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {{ field(form.email) }}
-  {{ field(form.password) }}
-  <button type="submit" class="btn btn-primary">Sign in</button>
-</form>
-<p class="mt-4">New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+<div class="card-box">
+  <h1>Sign in</h1>
+  <p class="muted">Customers, professionals and the admin all sign in here.</p>
+  <form method="post" class="mt-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ field(form.email) }}
+    {{ field(form.password) }}
+    <button type="submit" class="btn btn-primary w-100">Sign in</button>
+  </form>
+  <p class="mt-4">New here? <a href="{{ url_for('auth.register', next=request.args.get('next')) }}">Create an account</a></p>
+</div>
 {% if demo_mode %}
-<section class="section panel">
-  <h2>Look around with a demo account</h2>
-  <p>Pick one to fill in the form, then sign in. The password for all three is <code>{{ config.DEMO_PASSWORD }}</code></p>
-  <div class="actions">
-    {% for role, email in demo_logins.items() %}
-    <button type="button" class="btn btn-quiet" data-demo-email="{{ email }}" data-demo-password="{{ config.DEMO_PASSWORD }}">{{ role }}</button>
-    {% endfor %}
-  </div>
-</section>
+<p class="mt-4 muted">Looking around? Use the “View as” buttons at the top of the page. No password is needed.</p>
 {% endif %}
 {% endblock %}

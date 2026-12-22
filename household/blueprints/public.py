@@ -1,13 +1,9 @@
 """Pages anyone can open."""
 
-from string import ascii_uppercase
+from flask import Blueprint, render_template, request, session
+from flask_login import current_user
 
-from flask import Blueprint, render_template, request
-from sqlalchemy import select
-
-from ..extensions import db
-from ..models import Review
-from ..services import catalogue
+from ..services import availability, catalogue, reports
 
 bp = Blueprint("public", __name__)
 
@@ -21,18 +17,35 @@ def read_search() -> tuple[str, str, str | None]:
     return text, pin_code, None
 
 
+def _area() -> str:
+    """The PIN code to show results for: the one just typed, or the one we already know."""
+    _, pin_code, _ = read_search()
+    if "pin" in request.args:
+        session["pin"] = pin_code
+    elif "pin" not in session and current_user.is_authenticated and current_user.is_customer:
+        return current_user.customer.pin_code
+    return session.get("pin", "")
+
+
 @bp.get("/")
 def home():
-    services = catalogue.search_services()
-    by_letter = {letter: [] for letter in ascii_uppercase}
-    for service in services:
-        by_letter.setdefault(service.name[0].upper(), []).append(service)
-    return render_template("catalogue/home.html", by_letter=by_letter, services=services)
+    best = [
+        (row, catalogue.reviews_with_words(1, professional_id=row.professional.id))
+        for row in [r for r in catalogue.professionals_for() if r.review_count > 1][:4]
+    ]
+    return render_template(
+        "catalogue/home.html",
+        services=catalogue.search_services(),
+        popular=catalogue.popular_jobs(5),
+        best=best,
+        pin=_area(),
+    )
 
 
 @bp.get("/services")
 def services():
-    text, pin_code, problem = read_search()
+    text, _, problem = read_search()
+    pin_code = _area()
     return render_template(
         "catalogue/services.html",
         services=catalogue.search_services(text, pin_code),
@@ -44,11 +57,13 @@ def services():
 
 @bp.get("/services/<int:service_id>")
 def service(service_id):
-    _, pin_code, _ = read_search()
+    pin_code = _area()
     return render_template(
         "catalogue/service.html",
         service=catalogue.get_service(service_id),
         professionals=catalogue.professionals_for(service_id, pin_code),
+        rating=catalogue.rating_of_service(service_id),
+        reviews=catalogue.reviews_with_words(4, service_id=service_id),
         pin=pin_code,
     )
 
@@ -56,10 +71,12 @@ def service(service_id):
 @bp.get("/professionals/<int:professional_id>")
 def professional(professional_id):
     found = catalogue.get_available_professional(professional_id)
-    reviews = db.session.scalars(
-        select(Review)
-        .where(Review.professional_id == professional_id)
-        .order_by(Review.created_at.desc())
-        .limit(20)
-    ).all()
-    return render_template("catalogue/professional.html", rated=found, reviews=reviews)
+    person = found.professional
+    free = ((day, slots[0]) for day, slots in availability.open_slots([person]).items() if slots)
+    return render_template(
+        "catalogue/professional.html",
+        rated=found,
+        reviews=catalogue.reviews_with_words(20, professional_id=professional_id),
+        jobs_done=reports.jobs_done(person),
+        next_free=next(free, None),
+    )

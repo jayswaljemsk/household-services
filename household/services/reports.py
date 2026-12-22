@@ -120,3 +120,11 @@ def rating_of(professional: Professional) -> tuple[float | None, int]:
         )
     ).one()
     return (round(float(average), 1) if average else None), number
+
+
+def jobs_done(professional: Professional) -> int:
+    return count(
+        ServiceRequest,
+        ServiceRequest.professional_id == professional.id,
+        ServiceRequest.status == Status.CLOSED,
+    )
