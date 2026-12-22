@@ -13,5 +13,10 @@ def to_ist(moment: datetime) -> datetime:
     return moment.replace(tzinfo=UTC).astimezone(IST)
 
 
+def now() -> datetime:
+    """The time on a clock in India."""
+    return datetime.now(IST)
+
+
 def today() -> date:
-    return datetime.now(IST).date()
+    return now().date()

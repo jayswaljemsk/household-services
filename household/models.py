@@ -4,7 +4,16 @@ from datetime import date, datetime
 from enum import StrEnum
 
 from flask_login import UserMixin
-from sqlalchemy import CheckConstraint, ForeignKey, LargeBinary, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
 from .clock import utcnow
@@ -42,6 +51,7 @@ SLOT_LABELS = {
     Slot.AFTERNOON: "Afternoon, 12 pm to 4 pm",
     Slot.EVENING: "Evening, 4 pm to 8 pm",
 }
+SLOT_STARTS = {Slot.MORNING: 9, Slot.AFTERNOON: 12, Slot.EVENING: 16}  # hour of the day
 
 
 def _one_of(column: str, values: type[StrEnum]) -> CheckConstraint:
@@ -108,7 +118,7 @@ class Customer(db.Model):
 
 
 class Service(db.Model):
-    """A trade, such as plumbing. Its base price covers a standard visit."""
+    """A trade, such as plumbing. Its base price covers the basic visit."""
 
     __tablename__ = "services"
     __table_args__ = (
@@ -119,6 +129,9 @@ class Service(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(80), unique=True)
     description: Mapped[str] = mapped_column(String(400))
+    visit_name: Mapped[str] = mapped_column(String(80))
+    visit_description: Mapped[str] = mapped_column(String(300))
+    includes: Mapped[str] = mapped_column(Text, default="")  # one point on each line
     icon: Mapped[str] = mapped_column(String(30), default="tools")
     base_price: Mapped[int]  # whole rupees
     duration_minutes: Mapped[int]
@@ -129,6 +142,14 @@ class Service(db.Model):
         back_populates="service", order_by="Package.price"
     )
     professionals: Mapped[list["Professional"]] = relationship(back_populates="service")
+
+    @property
+    def included_points(self) -> list[str]:
+        return [line.strip() for line in self.includes.splitlines() if line.strip()]
+
+    @property
+    def lowest_price(self) -> int:
+        return min([self.base_price, *(p.price for p in self.active_packages)])
 
     @property
     def active_packages(self) -> list["Package"]:
@@ -173,6 +194,8 @@ class Professional(db.Model):
     pin_code: Mapped[str] = mapped_column(String(6), index=True)
     experience_years: Mapped[int]
     description: Mapped[str] = mapped_column(String(500), default="")
+    # One character for each day from Monday: "1" is a working day.
+    working_days: Mapped[str] = mapped_column(String(7), default="1111110")
     approval: Mapped[str] = mapped_column(String(20), default=Approval.PENDING, index=True)
     approval_note: Mapped[str | None] = mapped_column(String(300))
     reviewed_at: Mapped[datetime | None]
@@ -186,6 +209,9 @@ class Professional(db.Model):
     @property
     def is_approved(self) -> bool:
         return self.approval == Approval.APPROVED
+
+    def works_on(self, day: date) -> bool:
+        return self.working_days[day.weekday()] == "1"
 
 
 class Document(db.Model):
@@ -210,7 +236,20 @@ class ServiceRequest(db.Model):
     or names the one professional the customer asked for."""
 
     __tablename__ = "service_requests"
-    __table_args__ = (_one_of("status", Status), _one_of("slot", Slot))
+    __table_args__ = (
+        _one_of("status", Status),
+        _one_of("slot", Slot),
+        # The database itself refuses to give one professional two jobs at the same time.
+        Index(
+            "uq_one_job_per_slot",
+            "professional_id",
+            "scheduled_date",
+            "slot",
+            unique=True,
+            sqlite_where=text("status = 'assigned'"),
+            postgresql_where=text("status = 'assigned'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("services.id"), index=True)
@@ -241,7 +280,7 @@ class ServiceRequest(db.Model):
 
     @property
     def title(self) -> str:
-        return self.package.name if self.package else f"{self.service.name}: standard visit"
+        return self.package.name if self.package else self.service.visit_name
 
     @property
     def slot_label(self) -> str:
