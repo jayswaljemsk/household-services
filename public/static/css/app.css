@@ -461,7 +461,8 @@ legend {
   background: var(--yellow-wash);
 }
 
-.status-assigned {
+.status-assigned,
+.status-progress {
   background: var(--blue-wash);
   color: var(--blue);
 }
@@ -932,6 +933,33 @@ legend {
 
 .rating-choices input {
   accent-color: var(--ink);
+}
+
+.start-code {
+  padding: 0.15rem 0.6rem;
+  background: var(--yellow);
+  font-size: 1.35rem;
+  letter-spacing: 0.12em;
+}
+
+.notice {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.9rem 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  text-align: left;
+}
+
+.notice:hover {
+  background: var(--wash);
+}
+
+.notice.is-new {
+  background: var(--yellow-wash);
+  font-weight: 600;
 }
 
 /* --- Charts --------------------------------------------------------------------------- */

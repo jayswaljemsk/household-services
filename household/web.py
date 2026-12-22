@@ -11,6 +11,7 @@ from .clock import to_ist, today
 from .errors import NotFound, ServiceError
 from .extensions import db
 from .seed import DEMO_LOGINS
+from .services.notifications import unread_count
 
 CONTENT_SECURITY_POLICY = "; ".join(
     [
@@ -108,6 +109,7 @@ def register(app: Flask) -> None:
     def shared_values():
         return {
             "today": today(),
+            "unread": unread_count(current_user) if current_user.is_authenticated else 0,
             "demo_mode": app.config["DEMO_MODE"],
             "demo_logins": DEMO_LOGINS,
         }

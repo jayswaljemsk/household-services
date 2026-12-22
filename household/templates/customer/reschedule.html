@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field, errors %}
+{% block title %}Move your visit{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<h1>Move your visit</h1>
+<p class="lead-text">{{ req.title }} with {{ req.professional.full_name }}.</p>
+<form method="post" class="mt-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field(form.scheduled_date) }}
+  <fieldset class="field">
+    <legend>Time</legend>
+    {% for option in form.slot %}
+    <label class="choice" for="{{ option.id }}">{{ option(required=true) }}<span class="choice-text">{{ option.label.text }}</span></label>
+    {% endfor %}
+    {{ errors(form.slot) }}
+  </fieldset>
+  <button type="submit" class="btn btn-primary">Move the visit</button>
+</form>
+{% endblock %}

@@ -12,7 +12,7 @@
         <td data-label="When">{{ visit(req) }}</td>
         <td data-label="Customer"><span>{{ req.customer.full_name }}<br><a href="tel:+91{{ req.customer.phone }}">{{ req.customer.phone }}</a></span></td>
         <td data-label="Address">{{ req.address }}, {{ req.city }} {{ req.pin_code }}</td>
-        <td class="row-actions"><div class="actions">{{ action(url_for('professional.close_request', request_id=req.id), 'Close job', about=req.title, confirm='Close this job? Only do this when the work is finished.', yes='Yes, close it', next=url_for('professional.home')) }}</div></td>
+        <td class="row-actions"><div class="actions"><a class="btn btn-quiet" href="{{ url_for('professional.request_detail', request_id=req.id) }}">{{ 'Finish job' if req.started_at else 'Start job' if req.scheduled_date <= today else 'Details' }}<span class="visually-hidden">: {{ req.title }}</span></a></div></td>
       </tr>
       {% endfor %}
     </tbody>

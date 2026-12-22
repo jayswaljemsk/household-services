@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import action %}
+{% block title %}Notifications{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Notifications</h1>
+  {% if unread %}{{ action(url_for('notifications.mark_all_read'), 'Mark all as read') }}{% endif %}
+</div>
+{% if messages %}
+<ul class="notices plain-list mt-4">
+  {% for message in messages %}
+  <li>
+    <form method="post" action="{{ url_for('notifications.open_one', notification_id=message.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="notice{% if not message.is_read %} is-new{% endif %}">
+        <span>{% if not message.is_read %}<span class="visually-hidden">New: </span>{% endif %}{{ message.message }}</span>
+        <span class="muted">{{ message.created_at|moment }}</span>
+      </button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty mt-4">Nothing here yet. You will hear from us when something changes on a booking.</p>
+{% endif %}
+{% endblock %}

@@ -2,17 +2,17 @@
 
 from datetime import date
 
-from flask import Blueprint, render_template, request, url_for
+from flask import Blueprint, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import select
 
 from ..access import approved_professional_required, professional_required
 from ..clock import today
 from ..extensions import db
-from ..forms import DocumentForm
+from ..forms import DocumentForm, ReasonForm, StartForm
 from ..models import Customer, ServiceRequest, Status
 from ..services import catalogue, lifecycle, reports
-from ..web import attempt, go_back
+from ..web import attempt, flash_form_errors, go_back
 
 bp = Blueprint("professional", __name__, url_prefix="/professional")
 
@@ -68,6 +68,7 @@ def request_detail(request_id):
         "professional/request.html",
         req=found,
         show_contact=lifecycle.shows_contact_details(found, current_user),
+        start_form=StartForm(),
     )
 
 
@@ -95,6 +96,42 @@ def reject_request(request_id):
         success="Rejected. It is off your list.",
     )
     return go_back(url_for("professional.home"))
+
+
+@bp.post("/requests/<int:request_id>/start")
+@approved_professional_required
+def start_request(request_id):
+    found = lifecycle.get_visible(request_id, current_user)
+    form = StartForm()
+    if form.validate_on_submit():
+        attempt(
+            lifecycle.start,
+            found,
+            current_user.professional,
+            form.code.data,
+            success="The job has started. Close it when the work is done.",
+        )
+    else:
+        flash_form_errors(form)
+    return redirect(url_for("professional.request_detail", request_id=request_id))
+
+
+@bp.post("/requests/<int:request_id>/release")
+@approved_professional_required
+def release_request(request_id):
+    found = lifecycle.get_visible(request_id, current_user)
+    form = ReasonForm()
+    if not form.validate_on_submit():
+        flash_form_errors(form)
+        return redirect(url_for("professional.request_detail", request_id=request_id))
+    attempt(
+        lifecycle.release,
+        found,
+        current_user.professional,
+        form.reason.data,
+        success="The job is given back. The customer has been told.",
+    )
+    return redirect(url_for("professional.home"))
 
 
 @bp.post("/requests/<int:request_id>/close")

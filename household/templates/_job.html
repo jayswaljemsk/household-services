@@ -1,5 +1,5 @@
 {# The job sheet: the one view of a request that all three roles share. #}
-{% from "_macros.html" import status, visit %}
+{% from "_macros.html" import stage, visit %}
 {% macro job_sheet(req, show_contact, show_address=false) %}
 <article class="job-sheet">
   <header class="job-head">
@@ -9,7 +9,7 @@
     </div>
     <div class="job-side">
       <div class="job-price number">{{ req.price|rupees }}</div>
-      {{ status(req.status) }}
+      {{ stage(req) }}
     </div>
   </header>
   {% set order = ['requested', 'assigned', 'closed'] %}
