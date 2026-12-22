@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "wsgi.py": { "excludeFiles": "{tests/**,docs/**,.github/**}" }
+  },
+  "crons": [{ "path": "/internal/reset-demo", "schedule": "30 20 * * *" }]
+}
