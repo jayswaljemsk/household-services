@@ -61,4 +61,6 @@ def load_config(instance_path: str) -> dict:
         "SESSION_COOKIE_SECURE": production,
         "PERMANENT_SESSION_LIFETIME": 60 * 60 * 12,
         "WTF_CSRF_TIME_LIMIT": None,  # the token lasts as long as the session
+        "MAX_CONTENT_LENGTH": 4 * 1024 * 1024,
+        "MAX_DOCUMENT_BYTES": 2 * 1024 * 1024,
     }
