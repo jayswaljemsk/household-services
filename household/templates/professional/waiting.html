@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, field, status %}
+{% block title %}Your application{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+{% block content %}
+<h1>{{ 'Your document needs another look' if professional.approval == 'rejected' else 'Your document is being checked' }}</h1>
+{% if professional.approval == 'rejected' %}
+<p class="lead-text">The admin could not approve your account yet. Send a new document to try again.</p>
+<div class="message message-danger">{{ icon('exclamation-triangle') }}<span><strong>Reason:</strong> {{ professional.approval_note }}</span></div>
+{% else %}
+<p class="lead-text">The admin looks at every document by hand. Once yours is approved, requests for {{ professional.service.name }} show up here.</p>
+{% endif %}
+<div class="panel mt-4">
+  <dl class="facts">
+    <div><dt>Status</dt><dd>{{ status(professional.approval) }}</dd></div>
+    <div><dt>Service</dt><dd>{{ professional.service.name }}</dd></div>
+    {% if professional.document %}
+    <div><dt>Your document</dt><dd><a href="{{ url_for('auth.document', document_id=professional.document.id) }}" target="_blank" rel="noopener">{{ professional.document.filename }}</a></dd></div>
+    {% endif %}
+  </dl>
+</div>
+<section class="form-section">
+  <h2>Send a different document</h2>
+  <form method="post" action="{{ url_for('auth.replace_document') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ field(form.document) }}
+    <button type="submit" class="btn {{ 'btn-primary' if professional.approval == 'rejected' else 'btn-quiet' }}">Send for approval</button>
+  </form>
+</section>
+{% endblock %}

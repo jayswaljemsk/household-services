@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import action, stars %}
+{% from "_job.html" import job_sheet, history with context %}
+{% block title %}{{ req.title }}{% endblock %}
+{% block content %}
+{% call job_sheet(req, show_contact) %}
+  {% if req.status in ['requested', 'assigned'] %}
+  <footer class="job-foot">
+    {% if req.status == 'requested' %}
+    <p>The phone number and full address are shown once you accept.</p>
+    <div class="actions">
+      {{ action(url_for('professional.accept_request', request_id=req.id), 'Accept', 'btn-primary') }}
+      {{ action(url_for('professional.reject_request', request_id=req.id), 'Reject') }}
+    </div>
+    {% else %}
+    {{ action(url_for('professional.close_request', request_id=req.id), 'Close job', 'btn-primary', confirm='Close this job? Only do this when the work is finished.', yes='Yes, close it') }}
+    {% endif %}
+  </footer>
+  {% endif %}
+{% endcall %}
+{% if req.review %}
+<section class="section">
+  <h2>What the customer said</h2>
+  {{ stars(req.review.rating) }}
+  {% if req.review.remarks %}<p class="mt-2">{{ req.review.remarks }}</p>{% endif %}
+</section>
+{% endif %}
+{{ history(req) }}
+{% endblock %}
