@@ -13,6 +13,7 @@ from wtforms import (
     RadioField,
     SelectChoice,
     SelectField,
+    SelectMultipleField,
     StringField,
     SubmitField,
     TelField,
@@ -30,11 +31,12 @@ from wtforms.validators import (
     Regexp,
     ValidationError,
 )
+from wtforms.widgets import CheckboxInput, ListWidget
 
 from .clock import today
 from .models import SLOT_LABELS
+from .services.availability import BOOKING_DAYS
 
-BOOKING_WINDOW_DAYS = 60
 ICONS = {
     "tools": "Tools",
     "droplet": "Water drop",
@@ -174,6 +176,27 @@ def _document():
     )
 
 
+DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+class WorkingDays:
+    """Adds the days of the week to a form. The database keeps them as text like "1111100"."""
+
+    days = SelectMultipleField(
+        "Working days",
+        coerce=int,
+        choices=[SelectChoice(n, name) for n, name in enumerate(DAY_NAMES)],
+        default=[0, 1, 2, 3, 4, 5],
+        validators=[DataRequired("Choose at least one day.")],
+        widget=ListWidget(prefix_label=False),
+        option_widget=CheckboxInput(),
+    )
+
+    def details(self, *leave_out: str) -> dict:
+        values = super().details("days", *leave_out)
+        return {**values, "working_days": "".join("01"[n in self.days.data] for n in range(7))}
+
+
 # --- Accounts ---------------------------------------------------------------------------
 
 
@@ -210,7 +233,7 @@ class CustomerRegistrationForm(AccountForm):
     submit = SubmitField("Create account")
 
 
-class ProfessionalRegistrationForm(AccountForm):
+class ProfessionalRegistrationForm(WorkingDays, AccountForm):
     full_name = _name()
     phone = _phone()
     service_id = SelectField("Your service", coerce=int, validators=[InputRequired()])
@@ -232,7 +255,7 @@ class CustomerProfileForm(BaseForm):
     submit = SubmitField("Save profile")
 
 
-class ProfessionalProfileForm(CustomerProfileForm):
+class ProfessionalProfileForm(WorkingDays, CustomerProfileForm):
     experience_years = _experience()
     description = _about()
     submit = SubmitField("Save profile")
@@ -260,8 +283,8 @@ class DocumentForm(BaseForm):
 def bookable_date(form, field):
     if field.data < today():
         raise ValidationError("Choose today or a later date.")
-    if field.data > today() + timedelta(days=BOOKING_WINDOW_DAYS):
-        raise ValidationError(f"You can book up to {BOOKING_WINDOW_DAYS} days ahead.")
+    if field.data > today() + timedelta(days=BOOKING_DAYS - 1):
+        raise ValidationError(f"You can book up to {BOOKING_DAYS} days ahead.")
 
 
 class RequestDetailsForm(BaseForm):
@@ -288,7 +311,7 @@ class RequestDetailsForm(BaseForm):
         super().__init__(*args, **kwargs)
         self.scheduled_date.render_kw = {
             "min": today().isoformat(),
-            "max": (today() + timedelta(days=BOOKING_WINDOW_DAYS)).isoformat(),
+            "max": (today() + timedelta(days=BOOKING_DAYS - 1)).isoformat(),
         }
 
 
@@ -381,6 +404,23 @@ class ServiceForm(BaseForm):
     name = StringField("Service name", validators=[DataRequired(), Length(2, 80)])
     description = TextAreaField(
         "Description", validators=[DataRequired(), Length(10, 400)], render_kw={"rows": 3}
+    )
+    visit_name = StringField(
+        "Name of the basic visit",
+        description="For example: Plumber visit",
+        validators=[DataRequired(), Length(2, 80)],
+    )
+    visit_description = TextAreaField(
+        "What happens on the basic visit",
+        validators=[DataRequired(), Length(10, 300)],
+        render_kw={"rows": 2},
+    )
+    includes = TextAreaField(
+        "What every booking includes",
+        description="One point on each line.",
+        validators=[Optional(), Length(max=600)],
+        render_kw={"rows": 4},
+        default="",
     )
     base_price = _price("Base price (₹)")
     duration_minutes = _duration()

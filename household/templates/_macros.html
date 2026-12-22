@@ -32,6 +32,16 @@
 </div>
 {% endmacro %}
 
+{% macro day_boxes(f) %}
+<fieldset class="field">
+  <legend>{{ f.label.text }}</legend>
+  <div class="rating-choices">
+    {% for option in f %}<label for="{{ option.id }}">{{ option() }}{{ option.label.text[:3] }}</label>{% endfor %}
+  </div>
+  {{ errors(f) }}
+</fieldset>
+{% endmacro %}
+
 {% macro errors(f) %}
 {% if f.errors %}<div class="field-error" id="{{ f.id }}-error">{{ f.errors|join(' ') }}</div>{% endif %}
 {% endmacro %}
