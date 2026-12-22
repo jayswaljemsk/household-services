@@ -1,18 +1,12 @@
-[project]
-name = "household-services"
-version = "1.0.0"
-description = "A-Z Household Services: book a trusted professional for work around the home"
-requires-python = ">=3.12"
-dynamic = ["dependencies"]
+[tool.vercel]
+entrypoint = "wsgi:app"
 
-[tool.setuptools]
-packages = ["household"]
-
-[tool.setuptools.dynamic]
-dependencies = { file = ["requirements.txt"] }
+[tool.vercel.scripts]
+build = "python -m flask --app wsgi prepare-deploy"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
 
 [tool.ruff]
