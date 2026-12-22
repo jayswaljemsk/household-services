@@ -19,7 +19,7 @@
     {% endif %}
   </dl>
 </div>
-<section class="form-section">
+<section class="card-box mt-4">
   <h2>Send a different document</h2>
   <form method="post" action="{{ url_for('auth.replace_document') }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
