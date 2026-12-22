@@ -9,7 +9,11 @@
     {% if req.status == 'requested' %}
       <p>{% if req.professional %}Waiting for {{ req.professional.full_name }} to answer.{% else %}Waiting for a professional to accept.{% endif %}{% if req.scheduled_date < today %} The date has passed, so pick a new one.{% endif %}</p>
     {% elif req.status == 'assigned' %}
-      <p>Close the job when the work is finished. Then you can review it and pay.</p>
+      {% if req.started_at %}
+      <p>{{ req.professional.full_name }} started at {{ req.started_at|moment }}. Close the job when the work is finished, then you can pay and leave a review.</p>
+      {% else %}
+      <p>Give this code to {{ req.professional.full_name }} at your door, not before: <strong class="start-code">{{ req.start_code }}</strong></p>
+      {% endif %}
     {% elif req.status == 'rejected' %}
       <p>{{ req.professional.full_name }} cannot take this job. You can offer it to every {{ req.service.name }} professional instead.</p>
     {% else %}
@@ -19,13 +23,18 @@
       {% if req.status == 'requested' %}
         <a class="btn btn-primary" href="{{ url_for('customer.edit_request', request_id=req.id) }}">Change details</a>
       {% elif req.status == 'assigned' %}
+        {% if req.started_at or req.scheduled_date <= today %}
         {{ action(url_for('customer.close_request', request_id=req.id), 'Close job', 'btn-primary', confirm='Close this job? Only do this when the work is finished.', yes='Yes, close it') }}
+        {% endif %}
+        {% if not req.started_at %}
+        <a class="btn btn-quiet" href="{{ url_for('customer.reschedule_request', request_id=req.id) }}">Move the visit</a>
+        {% endif %}
       {% elif req.status == 'rejected' %}
         {{ action(url_for('customer.reopen_request', request_id=req.id), 'Offer it to everyone', 'btn-primary') }}
       {% else %}
         <a class="btn btn-primary" href="{{ url_for('customer.pay', request_id=req.id) }}">Pay {{ req.price|rupees }}</a>
       {% endif %}
-      {% if req.status in ['requested', 'assigned'] %}
+      {% if req.status in ['requested', 'assigned'] and not req.started_at %}
         {{ action(url_for('customer.cancel_request', request_id=req.id), 'Cancel request', 'btn-quiet btn-danger-quiet', confirm='Cancel this request? You would have to book again.', yes='Yes, cancel it') }}
       {% endif %}
     </div>

@@ -1,4 +1,4 @@
-{% from "_macros.html" import action, stars, status, visit %}
+{% from "_macros.html" import action, stage, stars, status, visit %}
 
 {% macro requests_table(requests) %}
 <div class="table-wrap">
@@ -12,7 +12,7 @@
         <td data-label="Professional">{{ req.professional.full_name if req.professional else 'Nobody yet' }}</td>
         <td data-label="Asked on">{{ req.date_of_request|day }}</td>
         <td data-label="Visit">{{ visit(req) }}</td>
-        <td data-label="Status"><span>{{ status(req.status) }}</span></td>
+        <td data-label="Status"><span>{{ stage(req) }}</span></td>
       </tr>
       {% endfor %}
     </tbody>

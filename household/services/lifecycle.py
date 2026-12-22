@@ -3,6 +3,9 @@
     requested --accept--> assigned --close--> closed
     requested --reject--> rejected --reopen--> requested
     requested or assigned --cancel--> cancelled
+    assigned --release--> requested
+
+On the day, the professional starts an assigned job with the code the customer was given.
 
 An open request can be accepted by any approved professional in that service and area who is
 free at that time. A customer may instead ask for one professional by name; only then does
@@ -33,6 +36,7 @@ from ..models import (
     User,
 )
 from . import availability
+from .notifications import notify
 
 OPEN_STATUSES = (Status.REQUESTED, Status.ASSIGNED)
 DECLINED_TEST_CARD = "4000000000000002"
@@ -82,6 +86,11 @@ def get_visible(request_id: int, user: User) -> ServiceRequest:
     return request
 
 
+def can_see(request_id: int, user: User) -> bool:
+    query = select(ServiceRequest.id).where(ServiceRequest.id == request_id, visible_to(user))
+    return db.session.scalar(query) is not None
+
+
 def shows_contact_details(request: ServiceRequest, user: User) -> bool:
     """Phone numbers and the street address are shared only while the job is on."""
     if user.is_admin:
@@ -98,7 +107,14 @@ def _log(request: ServiceRequest, actor: User | None, message: str) -> None:
     )
 
 
-def _move(request: ServiceRequest, *, start: tuple[Status, ...], conflict: str, **values) -> None:
+def _move(
+    request: ServiceRequest,
+    *,
+    start: tuple[Status, ...],
+    conflict: str,
+    before_work: bool = False,
+    **values,
+) -> None:
     """Change a request only if it is still in one of the `start` states.
 
     The check and the change are one UPDATE, so when two people act at the same moment
@@ -109,6 +125,8 @@ def _move(request: ServiceRequest, *, start: tuple[Status, ...], conflict: str, 
         conditions.append(ServiceRequest.professional_id.is_(None))
     else:
         conditions.append(ServiceRequest.professional_id == request.professional_id)
+    if before_work:
+        conditions.append(ServiceRequest.started_at.is_(None))
     result = db.session.execute(
         update(ServiceRequest)
         .where(*conditions)
@@ -119,6 +137,11 @@ def _move(request: ServiceRequest, *, start: tuple[Status, ...], conflict: str, 
         db.session.rollback()
         raise ServiceError(conflict)
     db.session.refresh(request)
+
+
+def _when(request: ServiceRequest) -> str:
+    day = request.scheduled_date
+    return f"{day:%a} {day.day} {day:%b}, {request.slot}"
 
 
 def _require_owner(request: ServiceRequest, customer: Customer) -> None:
@@ -203,6 +226,11 @@ def create(
     db.session.flush()
     asked = f"{professional.full_name}" if professional else f"any {service.name} professional"
     _log(request, customer.user, f"{customer.full_name} sent the request to {asked}")
+    news = "asked for you" if professional else "needs someone"
+    for person in people:
+        notify(
+            person.user, f"{customer.full_name} {news}: {request.title}, {_when(request)}", request
+        )
     db.session.commit()
     return request
 
@@ -218,6 +246,31 @@ def edit(request: ServiceRequest, customer: Customer, **changes) -> None:
         **changes,
     )
     _log(request, customer.user, f"{customer.full_name} changed the details")
+    if request.professional:
+        notify(request.professional.user, f"{customer.full_name} changed {request.title}", request)
+    db.session.commit()
+
+
+def reschedule(request: ServiceRequest, customer: Customer, day: date, slot: str) -> None:
+    """Move a confirmed visit to another time when the same professional is free."""
+    _require_owner(request, customer)
+    if request.status != Status.ASSIGNED:
+        raise ServiceError("Only a confirmed visit can be moved.")
+    _check_time([request.professional], day, slot, ignore=request.id)
+    _move(
+        request,
+        start=(Status.ASSIGNED,),
+        before_work=True,
+        conflict="The work has started, so the visit cannot be moved.",
+        scheduled_date=day,
+        slot=slot,
+    )
+    _log(request, customer.user, f"{customer.full_name} moved the visit to {_when(request)}")
+    notify(
+        request.professional.user,
+        f"{customer.full_name} moved {request.title} to {_when(request)}",
+        request,
+    )
     db.session.commit()
 
 
@@ -226,10 +279,17 @@ def cancel(request: ServiceRequest, customer: Customer) -> None:
     _move(
         request,
         start=OPEN_STATUSES,
+        before_work=True,
         conflict="This request can no longer be cancelled.",
         status=Status.CANCELLED,
     )
     _log(request, customer.user, f"{customer.full_name} cancelled the request")
+    if request.professional:
+        notify(
+            request.professional.user,
+            f"{customer.full_name} cancelled {request.title}, {_when(request)}",
+            request,
+        )
     db.session.commit()
 
 
@@ -265,6 +325,11 @@ def save_review(request: ServiceRequest, customer: Customer, rating: int, remark
             )
         )
         _log(request, customer.user, f"{customer.full_name} rated the job {rating} out of 5")
+        notify(
+            request.professional.user,
+            f"{customer.full_name} gave you {rating} out of 5 for {request.title}",
+            request,
+        )
     db.session.commit()
 
 
@@ -288,6 +353,11 @@ def pay(request: ServiceRequest, customer: Customer, card_number: str) -> Paymen
     )
     db.session.add(payment)
     _log(request, customer.user, f"{customer.full_name} paid ₹{request.price:,}")
+    notify(
+        request.professional.user,
+        f"{customer.full_name} paid ₹{request.price:,} for {request.title}",
+        request,
+    )
     db.session.commit()
     return payment
 
@@ -306,11 +376,17 @@ def accept(request: ServiceRequest, professional: Professional) -> None:
             conflict="This request has already been taken or withdrawn.",
             status=Status.ASSIGNED,
             professional_id=professional.id,
+            start_code=f"{secrets.randbelow(10_000):04d}",
         )
     except IntegrityError as error:
         db.session.rollback()
         raise ServiceError("You already have a job at that time.") from error
     _log(request, professional.user, f"{professional.full_name} accepted the job")
+    notify(
+        request.customer.user,
+        f"{professional.full_name} will come for {request.title} on {_when(request)}",
+        request,
+    )
     db.session.commit()
 
 
@@ -331,6 +407,59 @@ def reject(request: ServiceRequest, professional: Professional) -> None:
             status=Status.REJECTED,
         )
         _log(request, professional.user, f"{professional.full_name} could not take the job")
+        notify(
+            request.customer.user,
+            f"{professional.full_name} cannot take {request.title}. You can offer it to others",
+            request,
+        )
+    db.session.commit()
+
+
+def release(request: ServiceRequest, professional: Professional, reason: str) -> None:
+    """The professional can no longer come, so the job goes back to the open list."""
+    if request.professional_id != professional.id:
+        raise NotFound
+    _move(
+        request,
+        start=(Status.ASSIGNED,),
+        before_work=True,
+        conflict="Only a job that has not started can be given back.",
+        status=Status.REQUESTED,
+        professional_id=None,
+        start_code=None,
+    )
+    db.session.merge(Decline(request_id=request.id, professional_id=professional.id))
+    _log(request, professional.user, f"{professional.full_name} can no longer come: {reason}")
+    notify(
+        request.customer.user,
+        f"{professional.full_name} can no longer come for {request.title}. "
+        "We are asking other professionals",
+        request,
+    )
+    db.session.commit()
+
+
+def start(request: ServiceRequest, professional: Professional, code: str) -> None:
+    """Begin the work. The code proves that the professional is at the customer's door."""
+    if request.professional_id != professional.id:
+        raise NotFound
+    if request.status == Status.ASSIGNED and request.scheduled_date > today():
+        raise ServiceError("This job cannot start before the day of the visit.")
+    if not secrets.compare_digest(code.encode(), (request.start_code or "").encode()):
+        raise InvalidInput("That code is not right. Ask the customer to read it out again.")
+    _move(
+        request,
+        start=(Status.ASSIGNED,),
+        before_work=True,
+        conflict="This job has already started.",
+        started_at=utcnow(),
+    )
+    _log(request, professional.user, f"{professional.full_name} started the work")
+    notify(
+        request.customer.user,
+        f"{professional.full_name} started work on {request.title}",
+        request,
+    )
     db.session.commit()
 
 
@@ -345,6 +474,8 @@ def close(request: ServiceRequest, user: User) -> None:
         raise NotFound
     if request.scheduled_date > today():
         raise ServiceError("This job cannot be closed before the day of the visit.")
+    if is_professional and not request.started_at:
+        raise ServiceError("Start the job with the customer's code first.")
     _move(
         request,
         start=(Status.ASSIGNED,),
@@ -353,6 +484,9 @@ def close(request: ServiceRequest, user: User) -> None:
         date_of_completion=utcnow(),
     )
     _log(request, user, f"{user.display_name} closed the job")
+    other = request.professional.user if is_customer else request.customer.user
+    next_step = "" if is_customer else ". You can pay and leave a review"
+    notify(other, f"{user.display_name} marked {request.title} as done{next_step}", request)
     db.session.commit()
 
 
@@ -370,6 +504,14 @@ def release_professional(professional: Professional, *, by: User) -> None:
     ):
         request.status = Status.REQUESTED
         request.professional_id = None
+        request.start_code = None
+        request.started_at = None
+        notify(
+            request.customer.user,
+            f"{professional.full_name} is no longer available for {request.title}. "
+            "We are asking other professionals",
+            request,
+        )
         _log(request, by, f"{professional.full_name} is no longer available, so this is open again")
 
 

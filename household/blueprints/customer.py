@@ -8,9 +8,9 @@ from wtforms import SelectChoice
 from ..access import customer_required
 from ..errors import NotFound, ServiceError
 from ..extensions import db
-from ..forms import BookingForm, PaymentForm, RequestDetailsForm, ReviewForm
+from ..forms import BookingForm, PaymentForm, RequestDetailsForm, RescheduleForm, ReviewForm
 from ..models import ServiceRequest, Status
-from ..services import catalogue, lifecycle
+from ..services import availability, catalogue, lifecycle
 from ..web import attempt, go_back
 
 bp = Blueprint("customer", __name__, url_prefix="/customer")
@@ -117,6 +117,31 @@ def edit_request(request_id):
         )
         return redirect(_request_url(request_id))
     return render_template("customer/edit_request.html", form=form, req=found)
+
+
+@bp.route("/requests/<int:request_id>/reschedule", methods=["GET", "POST"])
+@customer_required
+def reschedule_request(request_id):
+    found = _own_request(request_id)
+    if found.status != Status.ASSIGNED or found.started_at:
+        flash("Only a confirmed visit that has not started can be moved.", "warning")
+        return redirect(_request_url(request_id))
+    form = RescheduleForm(obj=found)
+    if form.validate_on_submit() and attempt(
+        lifecycle.reschedule,
+        found,
+        current_user.customer,
+        form.scheduled_date.data,
+        form.slot.data,
+        success="Your visit is moved.",
+    ):
+        return redirect(_request_url(request_id))
+    return render_template(
+        "customer/reschedule.html",
+        form=form,
+        req=found,
+        times=availability.open_slots([found.professional], ignore=found.id),
+    )
 
 
 @bp.post("/requests/<int:request_id>/cancel")

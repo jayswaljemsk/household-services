@@ -315,6 +315,31 @@ class RequestDetailsForm(BaseForm):
         }
 
 
+class RescheduleForm(BaseForm):
+    scheduled_date = DateField("Date", validators=[DataRequired(), bookable_date])
+    slot = RadioField(
+        "Time",
+        choices=[SelectChoice(slot.value, label) for slot, label in SLOT_LABELS.items()],
+        validators=[DataRequired()],
+    )
+    submit = SubmitField("Move the visit")
+
+
+class StartForm(BaseForm):
+    code = StringField(
+        "Customer's code",
+        validators=[DataRequired(), Regexp(r"^\d{4}$", message="The code has 4 digits.")],
+        render_kw={
+            "autocomplete": "off",
+            "inputmode": "numeric",
+            "pattern": "[0-9]{4}",
+            "maxlength": 4,
+            "title": "4 digits",
+        },
+    )
+    submit = SubmitField("Start job")
+
+
 class BookingForm(RequestDetailsForm):
     package_id = RadioField("What do you need?", coerce=int, default=0)
     professional_id = SelectField("Who should come?", coerce=int, default=0)

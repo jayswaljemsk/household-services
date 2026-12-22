@@ -6,6 +6,11 @@
 <span class="status status-{{ value }}">{{ value|capitalize }}</span>
 {%- endmacro %}
 
+{# A booking's status in everyday words. #}
+{% macro stage(req) -%}
+<span class="status status-{{ 'progress' if req.started_at and req.status == 'assigned' else req.status }}">{{ req.stage }}</span>
+{%- endmacro %}
+
 {% macro stars(rating, count=none) -%}
 {% if rating %}
 <span class="stars" role="img" aria-label="{{ rating }} out of 5 stars">

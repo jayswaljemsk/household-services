@@ -273,6 +273,7 @@ def test_either_side_can_close_the_job(world):
     customer, professional = world.customer(), world.professional()
     request = world.assigned(customer, professional)
     world.move_to_today(request)
+    lifecycle.start(request, professional, request.start_code)
     world.sign_in(professional).post(f"/professional/requests/{request.id}/close")
     assert world.reload(request).status == Status.CLOSED
 

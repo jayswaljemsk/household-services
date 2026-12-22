@@ -27,9 +27,18 @@ def create_app(overrides: dict | None = None) -> Flask:
     login_manager.login_message_category = "info"
 
     from . import access, cli, web  # noqa: F401
-    from .blueprints import admin, api, auth, customer, maintenance, professional, public
+    from .blueprints import (
+        admin,
+        api,
+        auth,
+        customer,
+        maintenance,
+        notifications,
+        professional,
+        public,
+    )
 
-    for module in (public, auth, customer, professional, admin, api, maintenance):
+    for module in (public, auth, customer, professional, admin, notifications, api, maintenance):
         app.register_blueprint(module.bp)
     cli.register(app)
     web.register(app)

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import action, stars %}
+{% from "_macros.html" import action, field, stars %}
 {% from "_job.html" import job_sheet, history with context %}
 {% block title %}{{ req.title }}{% endblock %}
 {% block content %}
@@ -13,7 +13,27 @@
       {{ action(url_for('professional.reject_request', request_id=req.id), 'Reject') }}
     </div>
     {% else %}
+    {% if req.started_at %}
     {{ action(url_for('professional.close_request', request_id=req.id), 'Close job', 'btn-primary', confirm='Close this job? Only do this when the work is finished.', yes='Yes, close it') }}
+    {% else %}
+    <form method="post" action="{{ url_for('professional.start_request', request_id=req.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p>When you arrive, ask the customer for their 4-digit code.</p>
+      {{ field(start_form.code) }}
+      <button type="submit" class="btn btn-primary">Start job</button>
+    </form>
+    <details class="mt-4">
+      <summary>I can no longer come</summary>
+      <form method="post" class="mt-3" action="{{ url_for('professional.release_request', request_id=req.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label class="form-label" for="reason">What happened? The customer sees this.</label>
+          <input class="form-control" id="reason" name="reason" required minlength="5" maxlength="300">
+        </div>
+        <button type="submit" class="btn btn-quiet btn-danger-quiet">Give the job back</button>
+      </form>
+    </details>
+    {% endif %}
     {% endif %}
   </footer>
   {% endif %}

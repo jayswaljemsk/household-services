@@ -50,6 +50,7 @@
               {{ link('professional.summary', 'Summary') }}
               {% endif %}
             {% endif %}
+            {{ link('notifications.index', 'Notifications (%s)' % unread if unread else 'Notifications') }}
             {{ link('auth.profile', 'Profile') }}
             <li class="nav-item">
               <form method="post" action="{{ url_for('auth.logout') }}">

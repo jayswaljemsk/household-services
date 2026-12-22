@@ -16,7 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
-from .clock import utcnow
+from .clock import today, utcnow
 from .extensions import db
 
 
@@ -266,6 +266,9 @@ class ServiceRequest(db.Model):
     price: Mapped[int]
     notes: Mapped[str] = mapped_column(Text, default="")
     date_of_request: Mapped[datetime] = mapped_column(default=utcnow, index=True)
+    # The customer gives this code to the professional at the door.
+    start_code: Mapped[str | None] = mapped_column(String(4))
+    started_at: Mapped[datetime | None]
     date_of_completion: Mapped[datetime | None]
 
     service: Mapped[Service] = relationship()
@@ -281,6 +284,15 @@ class ServiceRequest(db.Model):
     @property
     def title(self) -> str:
         return self.package.name if self.package else self.service.visit_name
+
+    @property
+    def stage(self) -> str:
+        """The status in the words people see."""
+        if self.status == Status.REQUESTED:
+            return "Needs a new time" if self.scheduled_date < today() else "Waiting"
+        if self.status == Status.ASSIGNED:
+            return "In progress" if self.started_at else "Confirmed"
+        return {"closed": "Done", "rejected": "Declined", "cancelled": "Cancelled"}[self.status]
 
     @property
     def slot_label(self) -> str:
@@ -339,6 +351,17 @@ class Payment(db.Model):
     paid_at: Mapped[datetime] = mapped_column(default=utcnow)
 
     request: Mapped[ServiceRequest] = relationship(back_populates="payment")
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    request_id: Mapped[int | None] = mapped_column(ForeignKey("service_requests.id"))
+    message: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    is_read: Mapped[bool] = mapped_column(default=False)
 
 
 class LoginAttempt(db.Model):
