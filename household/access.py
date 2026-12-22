@@ -2,7 +2,7 @@
 
 from functools import wraps
 
-from flask import abort
+from flask import abort, flash, redirect, url_for
 from flask_login import current_user, login_required
 
 from .extensions import db, login_manager
@@ -36,3 +36,16 @@ def role_required(role: Role):
 
 admin_required = role_required(Role.ADMIN)
 customer_required = role_required(Role.CUSTOMER)
+professional_required = role_required(Role.PROFESSIONAL)
+
+
+def approved_professional_required(view):
+    @wraps(view)
+    @professional_required
+    def wrapper(*args, **kwargs):
+        if not current_user.professional.is_approved:
+            flash("The admin has to approve your account first.", "warning")
+            return redirect(url_for("professional.home"))
+        return view(*args, **kwargs)
+
+    return wrapper

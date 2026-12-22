@@ -35,6 +35,11 @@
             {% elif current_user.is_customer %}
               {{ link('customer.home', 'Home') }}
               {{ link('public.services', 'Search') }}
+            {% else %}
+              {{ link('professional.home', 'Home') }}
+              {% if current_user.professional.is_approved %}
+              {{ link('professional.search', 'Search') }}
+              {% endif %}
             {% endif %}
             {{ link('auth.profile', 'Profile') }}
             <li class="nav-item">
