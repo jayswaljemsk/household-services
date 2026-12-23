@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import field %}
+{% from "_macros.html" import field, icon %}
 {% block title %}Sign in{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 {% block content %}
@@ -10,11 +10,25 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ field(form.email) }}
     {{ field(form.password) }}
-    <button type="submit" class="btn btn-primary w-100">Sign in</button>
+    <button type="submit" class="btn btn-primary w-100"{% if chosen in demo_accounts %} autofocus{% endif %}>Sign in</button>
   </form>
   <p class="mt-4">New here? <a href="{{ url_for('auth.register', next=request.args.get('next')) }}">Create an account</a></p>
 </div>
-{% if demo_mode %}
-<p class="mt-4 muted">Looking around? Use the “View as” buttons at the top of the page. No password is needed.</p>
+{% if demo_accounts %}
+{% set about = {
+  'Customer': ('person', 'Book and follow visits'),
+  'Professional': ('briefcase', 'Take jobs and earn'),
+  'Admin': ('shield-check', 'Run the platform'),
+} %}
+<section class="card-box mt-3" aria-labelledby="demo-title">
+  <h2 id="demo-title">Try a demo account</h2>
+  <div class="demo-choices">
+    {% for role in demo_accounts %}
+    <a class="demo-choice" href="{{ url_for('auth.login', demo=role, next=request.args.get('next') if role == 'Customer' else none) }}"{% if role == chosen %} aria-current="true"{% endif %}>
+      {{ icon(about[role][0]) }}<strong>{{ role }}</strong><span class="muted">{{ about[role][1] }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
 {% endif %}
 {% endblock %}

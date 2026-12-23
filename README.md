@@ -3,8 +3,9 @@
 A web app for booking help around the home. Customers book a job such as plumbing or cleaning,
 checked professionals near them accept it, and an admin keeps the whole thing in order.
 
-**Live demo:** https://household-services-two.vercel.app. Use the "View as" buttons at the top to look
-around as a customer, a professional or the admin. The data is made up and resets every night.
+**Live demo:** https://household-services-two.vercel.app. Choose a demo account on the
+[sign-in page](https://household-services-two.vercel.app/login) to look around as a customer, a
+professional or the admin.
 
 ![The home page: a search, a photo of a man fitting a window, and a grid of services](.github/screenshots/home.png)
 
@@ -55,7 +56,7 @@ http://127.0.0.1:5000.
 ### Demo accounts
 
 `flask seed-demo` fills the site with made-up people and two months of bookings. With `DEMO_MODE=1`,
-the buttons at the top of every page open one of these accounts with a click.
+the sign-in page offers these accounts and fills in the form for you.
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -63,7 +64,7 @@ the buttons at the top of every page open one of these accounts with a click.
 | Professional | `professional@demo.example` | `Try-the-demo-2026` |
 | Admin | `admin@demo.example` | `Try-the-demo-2026` |
 
-The password comes from `DEMO_PASSWORD` in `.env`. It is public on purpose and only opens demo data.
+The password comes from `DEMO_PASSWORD` in `.env`.
 
 ### Start empty instead
 
@@ -288,7 +289,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-173 tests cover sign-in, access between roles and between users, areas and free times, the life of a
+174 tests cover sign-in, access between roles and between users, areas and free times, the life of a
 booking, validation, the API and the demo data. One of them follows every link as each role. GitHub runs them on both
 SQLite and Postgres for every pull request.
 
@@ -320,7 +321,7 @@ Postgres with no code changes, and uploaded documents are stored in the database
 | --- | --- | --- |
 | `SECRET_KEY` | Yes | Signs the login cookie. The app will not start without it |
 | `DATABASE_URL` | Yes | The Postgres address |
-| `DEMO_MODE` | For a demo | Shows the demo accounts and protects them from visitors |
+| `DEMO_MODE` | For a demo | Offers the demo accounts on the sign-in page and protects them |
 | `DEMO_PASSWORD` | For a demo | The password of the demo accounts |
 | `CRON_SECRET` | For a demo | Lets the nightly job reset the demo data |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | For a real site | Creates your own admin on each deployment |
