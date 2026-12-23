@@ -208,51 +208,6 @@ code {
 
 /* --- Header, tabs and footer --------------------------------------------------------- */
 
-.demo-bar {
-  background: var(--deep);
-  color: var(--paper);
-  font-size: 0.92rem;
-}
-
-.demo-bar .page {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 1.5rem;
-  padding-block: 0.45rem;
-}
-
-.demo-roles {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.demo-roles button {
-  min-height: 2rem;
-  padding: 0.1rem 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.35);
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-}
-
-.demo-roles button:hover {
-  background: rgb(255 255 255 / 0.14);
-}
-
-.demo-roles button[aria-pressed="true"] {
-  background: var(--marigold);
-  border-color: var(--marigold);
-  color: var(--ink);
-  font-weight: 650;
-}
-
-.demo-bar :focus-visible {
-  outline-color: var(--marigold);
-}
-
 .site-header {
   position: sticky;
   top: 0;
@@ -657,6 +612,46 @@ legend {
 
 .chip input {
   accent-color: var(--marigold);
+}
+
+.demo-choices {
+  display: grid;
+  gap: 0.6rem;
+}
+
+@media (min-width: 40rem) {
+  .demo-choices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.demo-choice {
+  display: grid;
+  align-content: start;
+  gap: 0.15rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.demo-choice:hover {
+  border-color: var(--teal);
+  color: var(--ink);
+}
+
+.demo-choice[aria-current="true"] {
+  border-color: var(--teal);
+  background: var(--teal-wash);
+}
+
+.demo-choice .icon {
+  width: 1.4rem;
+  height: 1.4rem;
+  margin-bottom: 0.3rem;
+  color: var(--teal);
 }
 
 .search-bar {

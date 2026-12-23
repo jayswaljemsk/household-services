@@ -15,6 +15,7 @@ from flask import (
 )
 from flask_login import current_user, login_required, login_user, logout_user
 from wtforms import SelectChoice
+from wtforms.widgets import PasswordInput
 
 from ..access import professional_required
 from ..errors import ServiceError
@@ -50,19 +51,13 @@ def login():
             login_user(user)
             target = request.args.get("next")
             return redirect(target if is_local_path(target) else home_url())
-    return render_template("auth/login.html", form=form)
-
-
-@bp.post("/demo/<role>")
-def demo(role):
-    """One click into a demo account, for visitors who want to look around."""
-    email = DEMO_LOGINS.get(role.capitalize())
-    user = accounts.find_by_email(email) if email and current_app.config["DEMO_MODE"] else None
-    if not user:
-        abort(404)
-    logout_user()
-    login_user(user)
-    return redirect(home_url())
+    chosen = request.args.get("demo", "")
+    demo_accounts = DEMO_LOGINS if current_app.config["DEMO_MODE"] else {}
+    if chosen in demo_accounts and request.method == "GET":
+        form.email.data = demo_accounts[chosen]
+        form.password.data = current_app.config["DEMO_PASSWORD"]
+        form.password.widget = PasswordInput(hide_value=False)
+    return render_template("auth/login.html", form=form, demo_accounts=demo_accounts, chosen=chosen)
 
 
 @bp.post("/logout")

@@ -14,22 +14,6 @@
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to the main content</a>
-{% if demo_mode %}
-<aside class="demo-bar" aria-label="About this demo">
-  <div class="page">
-    <span>Demo with made-up people, reset every night. Please do not enter real details.</span>
-    <div class="demo-roles">
-      <span>View as</span>
-      {% for role, email in demo_logins.items() %}
-      <form method="post" action="{{ url_for('auth.demo', role=role|lower) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" aria-pressed="{{ 'true' if current_user.is_authenticated and current_user.email == email else 'false' }}">{{ role }}</button>
-      </form>
-      {% endfor %}
-    </div>
-  </div>
-</aside>
-{% endif %}
 <header class="site-header">
   <div class="page">
     <a class="brand" href="{{ home_url() }}"><img src="{{ url_for('static', filename='img/favicon.svg') }}" alt="" width="32" height="32"> A-Z Household</a>
