@@ -67,18 +67,23 @@ def test_demo_accounts_stay_usable(demo):
     assert sign_in(demo, "Customer").get("/customer/").status_code == 200
 
 
-def test_one_click_into_a_demo_account_only_on_a_demo(demo, client):
-    assert "View as" in client.get("/").text
-    for role in ("customer", "professional", "admin"):
-        assert client.post(f"/demo/{role}").location == f"/{role}/"
-        assert client.get(f"/{role}/").status_code == 200
-    assert client.post("/demo/owner").status_code == 404
+def test_choosing_a_demo_account_fills_in_the_sign_in_form(demo, client):
+    assert "Try a demo account" in client.get("/login").text
+    for role, email in seed.DEMO_LOGINS.items():
+        page = client.get("/login", query_string={"demo": role}).text
+        assert f'value="{email}"' in page
+        assert f'value="{PASSWORD}"' in page
+        assert sign_in(demo, role).get(f"/{role.lower()}/").status_code == 200
 
+
+def test_demo_accounts_are_offered_only_on_a_demo(demo, client):
+    plain = client.get("/login").text
+    assert PASSWORD not in plain  # nothing is filled in until someone chooses
     demo.config["DEMO_MODE"] = False
-    client.post("/logout")
-    assert "View as" not in client.get("/").text
-    assert client.post("/demo/admin").status_code == 404
-    assert client.get("/admin/").status_code == 302
+    page = client.get("/login?demo=Admin").text
+    assert "Try a demo account" not in page
+    assert seed.DEMO_LOGINS["Admin"] not in page
+    assert PASSWORD not in page
 
 
 def test_the_nightly_reset_needs_the_secret(demo, client):
